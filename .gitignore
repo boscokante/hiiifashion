@@ -1,0 +1,9 @@
+.DS_Store
+*.xcodeproj
+build/
+DerivedData/
+node_modules/
+.claude/
+# Personal photos and closet files never go in the public repo
+private/
+*.hiiifashion.json

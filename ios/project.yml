@@ -1,0 +1,44 @@
+name: HiiiFashion
+options:
+  bundleIdPrefix: org.hiiiwav
+  deploymentTarget: { iOS: "17.0" }
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  HiiiFashion:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      # A personal starter closet, copied in on first launch. Leave the folder out and new users start empty.
+      - { path: ../private/Starter, type: folder, buildPhase: resources, optional: true }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.hiiiwav.hiiifashion
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: HiiiFashion
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Light
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "Take photos of clothes to add them to your closet."
+  HiiiFashionTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: HiiiFashion }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+schemes:
+  HiiiFashion:
+    build: { targets: { HiiiFashion: all } }
+    test: { targets: [HiiiFashionTests] }
