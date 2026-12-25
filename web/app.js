@@ -11,7 +11,7 @@ import { drawChat } from "./chat.js";
 import { drawStats, settingsSheet, startSync } from "./settings.js";
 
 let filter = { favorites: true, weather: "", occasion: "", ...recall("hf-filter", {}) };
-let order = [], waiting = 0, showWaiting = false, here = 0, shelf = "all", search = "", picking = null, turned = {}, full = false, low = new Set();
+let order = [], waiting = 0, showWaiting = false, here = 0, shelf = "all", search = "", picking = null, turned = {}, full = false, depth = new Map(), extra = new Map();
 const WARDROBE = { ...CATEGORIES, wash: "In the wash", retired: "Retired" }, root = $("#app");
 
 // ---------- Looks, one per screen
@@ -30,22 +30,32 @@ function board(l) {
   const cols = ["over", "under", "small"].map(k => [k, onNow(l).filter(id => kind(id) === k)]).filter(c => c[1].length);
   return `<div class="board">${cols.map(([k, ids]) => `<div class="${k}">${ids.map(id => `<div class="${esc(pieces.get(id)?.category || "")}">${pic(pieces.get(id))}</div>`).join("")}</div>`).join("")}</div>`;
 }
+/** Every piece in the look, to swap or check. It comes after the board as you scroll down. */
+function list(l) {
+  const id = l.id, mine = day.swaps[id] || {}, on = onNow(l);
+  return `<div class="pane list"><div class="top"><div><h2>Pieces</h2><p>${WEATHER[l.weather]}, ${OCCASIONS[l.occasion].toLowerCase()}. Tap a piece to swap it.</p></div><button class="x" data-flat="${id}|0" aria-label="Back to the top"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button></div>
+  <div class="grid big">${l.pieces.map((p, i) => card(pieces.get(on[i]) || { name: "Missing piece", retired: true }, `swap="${id}|${p}"`)).join("")}</div>
+  <div class="bar">${Object.keys(mine).length ? `<button class="btn" data-unswap="${id}">Undo swaps</button><button class="btn dark" data-remix="${id}">Save as a new look</button>` : ""}${styling ? "" : `<button class="btn" data-planlook="${id}">Plan it</button>`}<button class="btn" data-share="${id}">Share</button><button class="btn" data-edit="${id}">Edit look</button></div></div>`;
+}
 function page(l) {
   const mine = day.swaps[l.id] || {}, n = l.photos.length, at = (turned[l.id] || 0) % (n || 1), gone = missing(l, pieces, mine), worn = [...wears.values()].filter(w => w.lookID === l.id).map(w => w.date), last = Math.max(0, ...worn);
   const info = [plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && `Worn ${worn.length === 1 ? "once" : count(worn.length, "time")}, last ${nice(last)}`].filter(Boolean);
-  const down = low.has(l.id), swapped = Object.entries(mine).slice(0, 2).map(([a, b]) => `<button class="in" data-swap="${l.id}|${a}">${pic(pieces.get(b))}Instead of ${esc(pieces.get(a)?.name || "that piece")}</button>`).join("");
-  return `<div class="photo" data-full="${l.id}">${n ? `<div class="stack" data-look="${l.id}"><div class="pane">${shot(l.photos[at], l.name)}
-  ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}<div class="ins">${swapped}</div></div><div class="pane">${board(l)}</div></div>` : board(l)}
+  const down = depthOf(l.id) > 0, swapped = Object.entries(mine).slice(0, 2).map(([a, b]) => `<button class="in" data-swap="${l.id}|${a}">${pic(pieces.get(b))}Instead of ${esc(pieces.get(a)?.name || "that piece")}</button>`).join("");
+  return `<div class="photo" data-full="${l.id}"><div class="stack" data-look="${l.id}">${n ? `<div class="pane">${shot(l.photos[at], l.name)}
+  ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}<div class="ins">${swapped}</div></div>` : ""}<div class="pane">${board(l)}</div>${list(l)}</div>
   <button class="round heart" data-fav="${l.id}" aria-pressed="${l.favorite}" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.5A4.7 4.7 0 0 1 12 6.6 4.7 4.7 0 0 1 21 8.5C21 14.5 12 20 12 20Z"/></svg></button>
   <button class="round dots3" data-menu="${l.id}" aria-label="More for this look"><svg viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
   ${n ? `<div class="both" role="group" aria-label="View"><button data-flat="${l.id}|" aria-pressed="${!down}">Selfie</button><button data-flat="${l.id}|1" aria-pressed="${down}">Board</button></div>` : ""}</div>
   <div class="foot"><div class="name"><h2>${esc(l.name)}</h2><p>${esc(info.join(", "))}</p></div><div class="acts"><button class="btn ${gone.length ? "wash" : ""}" data-open="${l.id}">${gone.length ? "Swap needed" : "Pieces"}</button><button class="btn go" data-wear="${l.id}">Wear this</button></div></div>`;
 }
 const refresh = id => { const s = document.getElementById("look-" + id), l = looks.get(id); if (s && l) { s.innerHTML = page(l); level(s); watch(s); } };
-// Each look with a photo has two panes, one above the other: the photo, then its pieces.
+// Each look is one page to scroll: the photo if there is one, the board, then the list of pieces. `depth` says which one shows, and `extra` how far down the list is.
+const depthOf = id => depth.get(id) || 0, lastOf = s => s.children.length - 1, topOf = s => depthOf(s.dataset.look) * s.clientHeight;
 const stackAt = i => document.getElementById("look-" + order[i])?.querySelector(".stack");
-const level = (el = view) => el.querySelectorAll(".stack").forEach(s => { s.scrollTop = low.has(s.dataset.look) ? s.clientHeight : 0; });
-const slideTo = (s, down) => s?.scrollTo({ top: down ? s.clientHeight : 0, behavior: calm() });
+const level = (el = view) => { el.querySelectorAll(".stack").forEach(s => { s.scrollTop = topOf(s) + (atList(s) ? extra.get(s.dataset.look) || 0 : 0); mark(s); }); listing(); };
+const atList = s => !!s && depthOf(s.dataset.look) === lastOf(s), slideTo = (s, i) => s?.scrollTo({ top: Math.min(Math.max(i, 0), lastOf(s)) * s.clientHeight, behavior: calm() });
+// The buttons over the photo and board step aside for the list.
+const mark = s => s.closest(".slide").classList.toggle("listed", atList(s)), listing = () => root.classList.toggle("listing", atList(stackAt(here)));
 
 function drawToday() {
   if (!looks.size) return drawStart();
@@ -58,15 +68,17 @@ function drawToday() {
   touching = false;
   on("scroll", e => {
     const s = e.target;
-    if (s !== d) { if (s.clientHeight && s.dataset.look) { const down = s.scrollTop > s.clientHeight / 2; low[down ? "add" : "delete"](s.dataset.look); s.parentNode.querySelectorAll(".both button").forEach((b, i) => b.setAttribute("aria-pressed", !!i === down)); } return settle(); }
-    if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); settle();
+    if (s !== d) { if (s.clientHeight && s.dataset.look) { const id = s.dataset.look, i = Math.min(lastOf(s), Math.round(s.scrollTop / s.clientHeight)); depth.set(id, i); extra.set(id, Math.max(0, s.scrollTop - i * s.clientHeight)); mark(s); listing(); s.parentNode.querySelectorAll(".both button").forEach((b, k) => b.setAttribute("aria-pressed", !!k === i > 0)); } return settle(); }
+    if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); listing(); settle();
   });
-  // Any clear swipe up or down finishes, however short. Pulling the photo down shows the pieces too.
+  // Any clear swipe up or down finishes, however short. Pulling the first page down moves on too. The list scrolls freely, and pulling it down from its top goes back.
   let from = null;
-  on("touchstart", e => { touching = true; const s = e.target.closest(".stack"), t = e.touches[0]; from = s && e.touches.length === 1 && !between(d) ? { s, x: t.clientX, y: t.clientY, down: low.has(s.dataset.look) } : null; });
+  on("touchstart", e => { touching = true; const s = e.target.closest(".stack"), t = e.touches[0]; from = s && e.touches.length === 1 && !between(d) ? { s, x: t.clientX, y: t.clientY, at: depthOf(s.dataset.look), top: s.scrollTop } : null; });
   on("touchend", e => {
     const f = from, t = e.changedTouches[0], y = f ? t.clientY - f.y : 0; from = null; lift();
-    if (f && Math.abs(y) > 40 && Math.abs(y) > 1.5 * Math.abs(t.clientX - f.x)) slideTo(f.s, !f.down || y < 0);
+    if (f && Math.abs(y) > 40 && Math.abs(y) > 1.5 * Math.abs(t.clientX - f.x)) {
+      if (f.at < lastOf(f.s)) slideTo(f.s, f.at + (y < 0 || !f.at ? 1 : -1)); else if (y > 0 && f.top <= f.at * f.s.clientHeight + 2) slideTo(f.s, f.at - 1);
+    }
   });
   on("scrollend", lift);
   // Chrome sends touchcancel when a scroll starts, with the finger still down. It also has scrollend, which says when it's over.
@@ -74,7 +86,7 @@ function drawToday() {
 }
 // A swipe always ends on a whole look, even when a tap or a redraw interrupts the browser's own snapping.
 let touching = false, settling = 0, stale = false;
-const halfway = s => !!s && Math.abs(s.scrollTop - (low.has(s.dataset.look) ? s.clientHeight : 0)) > 1;
+const halfway = s => !!s && (atList(s) ? topOf(s) - s.scrollTop > 1 : Math.abs(s.scrollTop - topOf(s)) > 1);
 const between = d => Math.abs(d.scrollLeft - here * d.clientWidth) > 1 || halfway(stackAt(here));
 function settle() {
   clearTimeout(settling);
@@ -82,7 +94,7 @@ function settle() {
     const d = $("#deck"); if (!d?.clientWidth || touching) return;
     const s = stackAt(here);
     if (Math.abs(d.scrollLeft - here * d.clientWidth) > 1) d.scrollTo({ left: here * d.clientWidth, behavior: calm() });
-    else if (halfway(s)) slideTo(s, low.has(s.dataset.look)); else if (stale) nav.refresh();
+    else if (halfway(s)) slideTo(s, depthOf(s.dataset.look)); else if (stale) nav.refresh();
   }, 150);
 }
 const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth";
@@ -110,12 +122,11 @@ function filterSheet() {
 
 // ---------- Inside a look
 function lookOpen(id) {
-  const l = looks.get(id), mine = day.swaps[id] || {}, on = onNow(l);
-  sheet(`${head(l.name, `${WEATHER[l.weather]}, ${OCCASIONS[l.occasion].toLowerCase()}. Tap a piece to swap it.`)}
-  <div class="grid big">${l.pieces.map((p, i) => card(pieces.get(on[i]) || { name: "Missing piece", retired: true }, `swap="${id}|${p}"`)).join("")}</div>
-  <div class="bar">${Object.keys(mine).length ? `<button class="btn" data-unswap="${id}">Undo swaps</button><button class="btn dark" data-remix="${id}">Save as a new look</button>` : ""}<button class="btn" data-planlook="${id}">Plan it</button><button class="btn" data-share="${id}">Share</button><button class="btn" data-edit="${id}">Edit look</button></div>`);
+  if (dlg.open) shut();
+  if (nav.tab !== "today" || order[here] !== id) nav.go("today", id);
+  const s = stackAt(here); if (!atList(s)) slideTo(s, lastOf(s));
 }
-const showBoard = id => { if (looks.get(id)?.photos.length) low.add(id); refresh(id); };
+const showBoard = id => { depth.set(id, looks.get(id)?.photos.length ? 1 : 0); refresh(id); };
 function menuSheet(id) {
   const l = looks.get(id), worn = [...wears.values()].filter(w => w.lookID === id).length, row = (key, label, note = "") => `<button class="row" data-${key}="${id}"><strong>${label}</strong><span>${esc(note)}</span></button>`;
   sheet(`${head(l.name)}<div>${row("editboard", "Edit board", "Move, resize and layer")}${row("selfies", "Selfies", l.photos.length || "Add one")}${row("edit", "Edit details", `${WEATHER[l.weather]}, ${OCCASIONS[l.occasion].toLowerCase()}`)}${styling ? "" : row("history", "Wear history", worn ? count(worn, "time") : "Not worn yet")}${styling ? "" : row("planlook", "Plan a day", [...plans.values()].filter(p => p.lookID === id && p.id >= dayKey(Date.now())).map(p => p.id).sort().slice(0, 1).map(k => nice(dayTime(k)))[0] || "")}${styling ? "" : row("collect", "Add to a trip or collection")}${row("double", "Make a copy")}${row("share", "Share")}${styling && guest?.base.looks.some(x => x.id === id) ? "" : row("droplook", "Delete look")}</div>`);
@@ -132,7 +143,7 @@ function selfieSheet(id) {
 }
 const photosTo = async (id, change) => { const l = looks.get(id); if (await put({ looks: [{ ...l, photos: change(l.photos) }] })) { turned[id] = 0; refresh(id); selfieSheet(id); } };
 const menu = {
-  ai: id => makeSelfie(looks.get(id), async blob => { const key = "ai-" + newID(), now = looks.get(id); if (now && await put({ photos: [[key, blob]], looks: [{ ...now, photos: [key, ...now.photos] }] })) { turned[id] = 0; low.delete(id); shut(); nav.go("today", id); return true; } }, () => selfieSheet(id)),
+  ai: id => makeSelfie(looks.get(id), async blob => { const key = "ai-" + newID(), now = looks.get(id); if (now && await put({ photos: [[key, blob]], looks: [{ ...now, photos: [key, ...now.photos] }] })) { turned[id] = 0; depth.delete(id); shut(); nav.go("today", id); return true; } }, () => selfieSheet(id)),
   editboard: id => { shut(); editBoard(id, showBoard); }, selfies: selfieSheet, collect: id => collectSheet(id),
   first: v => { const [id, x] = v.split("|"); photosTo(id, all => [x, ...all.filter(y => y !== x)]); },
   unphoto: async v => { const [id, x] = v.split("|"), was = looks.get(id); await photosTo(id, all => all.filter(y => y !== x)); toast("Selfie removed.", "Undo", async () => { if (await put({ looks: [was] })) { refresh(id); if (dlg.open) selfieSheet(id); } }); },
@@ -265,17 +276,17 @@ Object.assign(actions, {
   },
 });
 Object.assign(taps, {
-  go: name => { if (dlg.open) shut(); showWaiting = false; if (name === "today" && nav.tab === "today" && looks.size) { here = 0; order = []; low.clear(); } nav.go(name); }, do: name => actions[name](),
+  go: name => { if (dlg.open) shut(); showWaiting = false; if (name === "today" && nav.tab === "today" && looks.size) { here = 0; order = []; depth.clear(); } nav.go(name); }, do: name => actions[name](),
   filter: (key, b) => { const v = b.dataset.value; setFilter({ ...filter, [key]: key === "favorites" ? !!v : filter[key] === v ? "" : v }); here = 0; showWaiting = false; reorder(); draw(); filterSheet(); },
   fav: async id => { const l = looks.get(id); if (await put({ looks: [{ ...l, favorite: !l.favorite }] })) refresh(id); },
-  flip: id => { turned[id] = (turned[id] || 0) + 1; refresh(id); }, full: () => setFull(!full), flat: v => { const [id, down] = v.split("|"); slideTo(document.getElementById("look-" + id)?.querySelector(".stack"), !!down); }, menu: menuSheet, ...menu,
+  flip: id => { turned[id] = (turned[id] || 0) + 1; refresh(id); }, full: () => setFull(!full), flat: v => { const [id, i] = v.split("|"); slideTo(document.getElementById("look-" + id)?.querySelector(".stack"), Number(i)); }, menu: menuSheet, ...menu,
   open: lookOpen, swap: v => swapSheet(...v.split("|")),
   use: v => { const [l, from, to] = v.split("|"), mine = { ...day.swaps[l] }; if (from === to) delete mine[from]; else mine[from] = to; setSwaps({ ...day.swaps, [l]: mine }); refresh(l); lookOpen(l); },
   unswap: id => { const { [id]: _, ...rest } = day.swaps; setSwaps(rest); refresh(id); lookOpen(id); },
   remix: id => { const l = looks.get(id); lookSheet(newLook(l.name + " remix", onNow(l), l), true); },
   wash: async v => { const [id, l, original] = v.split("|"), p = pieces.get(id); if (await put({ pieces: [{ ...p, inWash: !p.inWash }] })) { order.forEach(refresh); swapSheet(l, original); } },
   edit: id => lookSheet(looks.get(id), false), planlook: id => dayPicker(id), look: id => { shut(); nav.go("today", id); },
-  share: async id => { const l = looks.get(id); if (l.board && (low.has(id) || !l.photos.length)) return give(new File([await boardPhoto(l)], "board.jpg", { type: "image/jpeg" })); const swapped = Object.keys(day.swaps[id] || {}).length, shots = (l.photos.length && !swapped ? [l.photos[0]] : onNow(l).map(x => pieces.get(x)?.photo)).map(store.photo).filter(Boolean); if (!shots.length) return toast("Add a photo first."); await give(new File([await poster(l.name, shots)], "look.jpg", { type: "image/jpeg" })); },
+  share: async id => { const l = looks.get(id); if (l.board && (depthOf(id) || !l.photos.length)) return give(new File([await boardPhoto(l)], "board.jpg", { type: "image/jpeg" })); const swapped = Object.keys(day.swaps[id] || {}).length, shots = (l.photos.length && !swapped ? [l.photos[0]] : onNow(l).map(x => pieces.get(x)?.photo)).map(store.photo).filter(Boolean); if (!shots.length) return toast("Add a photo first."); await give(new File([await poster(l.name, shots)], "look.jpg", { type: "image/jpeg" })); },
   wear: async id => {
     const l = looks.get(id), gone = missing(l, pieces, day.swaps[id])[0];
     if (gone) { lookOpen(id); return toast(`Swap the ${pieces.get(gone)?.name || "missing piece"} first. It isn't available.`); }
@@ -288,7 +299,7 @@ Object.assign(taps, {
 });
 document.addEventListener("click", e => {
   if (e.target === dlg) return shut();
-  const b = e.target.closest("button,[data-full]"); if (!b || b.disabled) return;
+  const b = e.target.closest("button,[data-full]"); if (!b || b.disabled || "full" in b.dataset && e.target.closest(".list")) return;
   for (const key in taps) if (key in b.dataset) return taps[key](b.dataset[key], b);
 });
 document.addEventListener("change", async e => {
@@ -304,7 +315,7 @@ document.addEventListener("keydown", e => {
   const d = $("#deck"), step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!d || dlg.open || e.target.matches("input,select,textarea")) return;
   if (step) { e.preventDefault(); d.scrollTo({ left: (here + step) * d.clientWidth }); }
-  else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); slideTo(stackAt(here), e.key === "ArrowDown"); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") { const s = stackAt(here), by = e.key === "ArrowDown" ? 1 : -1; if (!s) return; e.preventDefault(); atList(s) && (by > 0 || s.scrollTop > topOf(s) + 1) ? s.scrollBy({ top: by * 240, behavior: calm() }) : slideTo(s, depthOf(s.dataset.look) + by); }
   else if (e.key === "Escape" && full) setFull(false);
 });
 addEventListener("resize", () => { const d = $("#deck"), at = here; if (d) { d.scrollLeft = at * d.clientWidth; here = at; level(); } });
