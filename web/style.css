@@ -17,10 +17,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 .round{width:48px;height:48px;border-radius:24px;background:#f2f2f2e6;flex:none}
 .heart{position:absolute;left:12px;bottom:10px}.heart svg{display:block;margin:auto;width:24px;fill:none;stroke:var(--ink);stroke-width:2}.heart[aria-pressed=true] svg{fill:var(--ink)}
 .flip,.filter{border-radius:22px;background:#f2f2f2e6;padding:0 14px;font-size:14px}.flip{position:absolute;right:12px;bottom:12px}
-/* The name sits between the filter and the Selfie/Board switch. When there isn't room it wraps out of sight. */
-.brand{position:absolute;z-index:2;left:12px;right:152px;top:max(8px,env(safe-area-inset-top));height:48px;overflow:hidden;display:flex;flex-wrap:wrap;gap:12px 8px;pointer-events:none}.filter{pointer-events:auto;max-width:min(46vw,220px);text-align:left}
-.mark{flex:1 0 auto;height:48px;line-height:46px;text-align:center;font-weight:800;font-size:15px;letter-spacing:-.01em;text-shadow:0 0 3px #fff,0 0 8px #fff,0 0 14px #fff}
-.opening{height:100%;display:grid;place-content:center;gap:10px;text-align:center}.opening strong{font-size:min(12vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1}
+/* The logo sits top left. The filter sits under the Selfie/Board switch, so the middle stays clear for faces. */
+.logo{position:absolute;z-index:2;left:12px;top:calc(max(8px,env(safe-area-inset-top)) + 14px);width:min(24vw,108px);pointer-events:none;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #fff)}
+.filter{position:absolute;z-index:2;right:12px;top:calc(max(8px,env(safe-area-inset-top)) + 54px);max-width:147px;line-height:1.15}
+.opening{height:100%;display:grid;place-content:center;gap:10px;text-align:center}.opening img{width:min(72vw,360px)}
 .ins{position:absolute;right:12px;bottom:10px;display:grid;gap:8px}.in{width:104px;padding:6px;background:#fff;border:2px solid var(--swap);border-radius:12px;font-size:13px;text-align:left}.in img{display:block;width:100%;height:78px;object-fit:contain}
 .stack{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory;scrollbar-width:none}.stack::-webkit-scrollbar{display:none}
 .pane{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always}.pane>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -57,7 +57,7 @@ label.pick{display:inline-flex;align-items:center;justify-content:center;color:v
 .check{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--ink)}
 label textarea{height:auto;padding:12px;resize:vertical}a{color:inherit}
 /* Looks fill the screen: the title bar goes, and a tap clears everything but the photo. */
-.looks header,.full nav,.full .foot,.full .brand,.full .photo button,.full .both{display:none}#app.looks{padding-top:0}.photo{cursor:pointer}.pane>img{padding-top:env(safe-area-inset-top)}
+.looks header,.full nav,.full .foot,.full .logo,.full .filter,.full .photo button,.full .both{display:none}#app.looks{padding-top:0}.photo{cursor:pointer}.pane>img{padding-top:env(safe-area-inset-top)}
 .full .pane>img{padding-bottom:env(safe-area-inset-bottom)}.full .board{padding:calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))}
 .wrap{display:flex;flex-wrap:wrap;gap:8px}.sheet .grid.big{grid-template-columns:1fr 1fr;font-size:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.shot.tall{height:300px}
 .stick{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 8px #fff}.btn:disabled{opacity:.5}.sec{padding:22px 0 8px}.sheet h3{padding-top:8px}
@@ -73,7 +73,7 @@ label textarea{height:auto;padding:12px;resize:vertical}a{color:inherit}
 .say{flex:none;padding:8px 12px;border-top:1px solid var(--line)}.say .mini-row{padding-bottom:6px}.say .mini-row:empty{display:none}.say .line{display:flex;align-items:flex-end;gap:8px}.say textarea{flex:1;border:1px solid var(--line);border-radius:22px;padding:11px 15px;resize:none;min-height:48px;font-size:16px}.say .btn{min-height:48px}label.round{font-size:28px;position:relative}
 @media(prefers-reduced-motion:no-preference){.dots{animation:d 1.2s infinite alternate}@keyframes d{to{opacity:.35}}}
 /* Boards */
-.board.free{container-type:size;align-items:center;justify-content:center}.board.free>.collage{flex:none;display:block;width:min(100cqw,75cqh)}
+.board:not(.free)>:last-child{padding-top:48px}.board.free{padding-top:calc(106px + env(safe-area-inset-top));container-type:size;align-items:center;justify-content:center}.board.free>.collage{flex:none;display:block;width:min(100cqw,75cqh)}
 .collage{position:relative;aspect-ratio:3/4;overflow:hidden}.board.free .collage img{position:absolute;inset:auto;height:auto;max-width:none}
 #board{width:100%;height:100%;max-width:560px;max-height:none;margin:0 auto;border-radius:0;overflow:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}#board[open]{display:flex;flex-direction:column}
 .b-top{display:flex;align-items:center;gap:12px;padding:8px 12px;flex:none}.b-top h2{flex:1;font-size:16px;overflow-wrap:anywhere}.b-top .btn{min-height:48px}.b-top svg{display:block;margin:auto;width:22px;fill:none;stroke:var(--ink);stroke-width:2}.b-top :disabled{opacity:.35}
@@ -95,3 +95,4 @@ label textarea{height:auto;padding:12px;resize:vertical}a{color:inherit}
 .faces{display:flex;gap:8px;overflow-x:auto}.faces .card{flex:0 0 96px}
 .idea input,.people input{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
 .check input{flex:none}
+@media(max-width:350px){.board:not(.free)>div{padding-top:48px}}.full .board>div{padding-top:0!important}.full .board.free{padding-top:calc(8px + env(safe-area-inset-top))}

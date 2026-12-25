@@ -1,3 +1,5 @@
+<img src="web/logo.svg" alt="HiiiFASHION" width="360">
+
 # HiiiFASHION
 
 Pick a complete outfit from clothes you already own. Free and open source, made in Oakland.
