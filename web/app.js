@@ -59,7 +59,7 @@ const mark = s => s.closest(".slide").classList.toggle("listed", atList(s)), lis
 
 function drawToday() {
   if (!looks.size) return drawStart();
-  view.innerHTML = `<img class="logo" src="logo.svg" alt="HiiiFASHION"><button class="filter" data-do="filter">${esc(filterName())}</button>
+  view.innerHTML = `<img class="logo" src="logo-outline.svg" alt="HiiiFASHION"><button class="filter" data-do="filter">${esc(filterName())}</button>
   <div id="deck" tabindex="0" aria-label="Looks. Swipe sideways for more, or down for the pieces.">${order.filter(id => looks.has(id)).map(id => `<section class="slide" id="look-${id}">${page(looks.get(id))}</section>`).join("")}
   <section class="slide end"><h2>${order.length ? "That's every look that fits." : "No looks fit right now."}</h2>${waiting && !showWaiting ? `<p>${waiting} more ${waiting === 1 ? "needs a piece that isn't" : "need pieces that aren't"} available.</p><button class="btn wash" data-do="waiting">Show ${waiting === 1 ? "it" : "them"}</button>` : ""}${filter.favorites || filter.weather || filter.occasion ? '<button class="btn" data-do="clear">Show all looks</button>' : ""}${order.length > 1 ? '<button class="btn" data-do="first">Back to the first look</button>' : ""}</section></div>`;
   const d = $("#deck"); d.scrollLeft = here * d.clientWidth;
