@@ -4,7 +4,7 @@ import * as store from "./storage.js";
 import { MODELS } from "./ai.js";
 import { sync, isRepo } from "./sync.js";
 import { resetChat } from "./chat.js";
-import { data, pieces, looks, wears, $, view, dlg, esc, count, nice, money, recall, remember, save, toast, shut, sheet, head, options, card, give, nav, actions, setSwaps } from "./ui.js";
+import { data, pieces, looks, wears, $, view, dlg, esc, count, nice, money, recall, remember, save, toast, shut, sheet, head, options, card, give, nav, actions, setSwaps, styling } from "./ui.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 export function drawStats() {
@@ -22,13 +22,17 @@ export function settingsSheet() {
   sheet(`${head("Settings", `${count(pieces.size, "piece")}, ${count(looks.size, "look")}`)}
   <h3>Chat with Claude</h3><label>API key<input id="k-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(ai.key)}" placeholder="sk-ant-"></label><label>Model<select id="k-model">${options(MODELS, ai.model)}</select></label>
   <label class="check"><input type="checkbox" id="k-web" ${ai.web === false ? "" : "checked"}>Look up weather and links online. About 1¢ a search.</label><p class="hint"><a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener">Make a key</a>. Use one with a low spending limit. It is kept only on this device.</p><button class="btn dark" id="k-save">Save chat settings</button>
+  <h3>AI selfies</h3><p>See yourself in a look before you put it on. Each picture is made by OpenAI and charged to your own key.</p><label>OpenAI API key<input id="o-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(recall("hf-openai", {}).key)}" placeholder="sk-"></label><p class="hint"><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Make a key</a>. Use one with a low spending limit. It is kept only on this device.</p><button class="btn dark" id="o-save">Save selfie settings</button>
+  ${styling ? "" : `<h3>Style each other</h3><p>Let a stylist, family or friends send you looks.</p><button class="btn dark" data-do="people">People</button>
   <h3>Sync</h3><p>Keep your closet in a private GitHub repository, so you can use it on more than one device and Claude Code can change it from your computer.</p>
   <label>Repository<input id="s-repo" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(s.repo)}" placeholder="yourname/my-closet"></label><label>Access token<input id="s-token" type="password" autocomplete="off" value="${esc(s.token)}" placeholder="github_pat_"></label><p class="hint"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a token</a> for only that repository, with Contents set to read and write.</p>
   <div class="bar"><button class="btn dark" id="s-save">${s.token ? "Sync now" : "Turn on sync"}</button>${s.token ? '<button class="btn" id="s-off">Turn off</button>' : ""}</div><p id="s-msg" role="status">${esc(s.token ? status : "")}</p>
   <h3>Backup</h3><p>A closet file has your photos in it, so share it only with people you trust. Keys and tokens are never included.</p>
   <button class="btn dark" id="f-export" ${pieces.size ? "" : "disabled"}>Save a closet file</button><label class="btn pick">Open a closet file<input type="file" data-import accept=".json,application/json"></label><p class="hint">Opening a file adds to what's here and updates pieces and looks you already have.</p>
-  <button class="plain" id="f-erase">Erase this closet</button>`);
+  <button class="plain" id="f-erase">Erase this closet</button>`}`);
+  $("#o-save").onclick = () => { const key = $("#o-key").value.trim(); if (!remember("hf-openai", key ? { key } : null)) return toast("This browser didn't let the key be saved."); toast(key ? "Saved. Open a look's selfies to make one." : "AI selfies are off."); };
   $("#k-save").onclick = () => { const key = $("#k-key").value.trim(); if (!remember("hf-ai", { key, model: $("#k-model").value, web: $("#k-web").checked })) return toast("This browser didn't let the key be saved."); resetChat(); toast(key ? "Saved. Open Ask to start." : "Chat is off."); if (nav.tab === "ask") nav.go("ask"); };
+  if (styling) return;
   $("#s-save").onclick = async e => {
     const repo = $("#s-repo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/(\.git)?\/?$/, ""), token = $("#s-token").value.trim();
     if (!isRepo(repo) || !token) return toast("Fill in the repository and token.");

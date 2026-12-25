@@ -1,10 +1,12 @@
 import { WEATHER, OCCASIONS, CATEGORIES, available, missing, pickLooks, alternatives, newID, dayKey, dayTime, stats, byWearOrder } from "./closet.js";
 import * as store from "./storage.js";
 import { shrink, cutOut, poster, turn } from "./photos.js";
-import { data, pieces, looks, wears, plans, $, view, dlg, esc, count, nice, money, recall, remember, actions, taps, nav, day, setSwaps, onNow, put, toast, removeWithUndo, shut, sheet, head, options, pic, card, give } from "./ui.js";
+import { data, pieces, looks, wears, plans, $, view, dlg, esc, count, nice, money, recall, remember, actions, taps, nav, day, setSwaps, onNow, put, toast, removeWithUndo, shut, sheet, head, options, pic, card, give, shot, styling } from "./ui.js";
 import { addSheet } from "./add.js";
 import { drawPlan, dayPicker, collectSheet } from "./plan.js";
 import { editBoard, boardPhoto, watch } from "./board.js";
+import { drawPeople, drawReview, drawDrafts, openInvite, openGuest, startSharing, guest, guestNews, badge } from "./share.js";
+import { makeSelfie } from "./selfie.js";
 import { drawChat } from "./chat.js";
 import { drawStats, settingsSheet, startSync } from "./settings.js";
 
@@ -32,7 +34,7 @@ function page(l) {
   const mine = day.swaps[l.id] || {}, n = l.photos.length, at = (turned[l.id] || 0) % (n || 1), gone = missing(l, pieces, mine), worn = [...wears.values()].filter(w => w.lookID === l.id).map(w => w.date), last = Math.max(0, ...worn);
   const info = [plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && `Worn ${worn.length === 1 ? "once" : count(worn.length, "time")}, last ${nice(last)}`].filter(Boolean);
   const down = low.has(l.id), swapped = Object.entries(mine).slice(0, 2).map(([a, b]) => `<button class="in" data-swap="${l.id}|${a}">${pic(pieces.get(b))}Instead of ${esc(pieces.get(a)?.name || "that piece")}</button>`).join("");
-  return `<div class="photo" data-full="${l.id}">${n ? `<div class="stack" data-look="${l.id}"><div class="pane"><img src="${esc(store.photoURL(l.photos[at]))}" alt="${esc(l.name)}">
+  return `<div class="photo" data-full="${l.id}">${n ? `<div class="stack" data-look="${l.id}"><div class="pane">${shot(l.photos[at], l.name)}
   ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}<div class="ins">${swapped}</div></div><div class="pane">${board(l)}</div></div>` : board(l)}
   <button class="round heart" data-fav="${l.id}" aria-pressed="${l.favorite}" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.5A4.7 4.7 0 0 1 12 6.6 4.7 4.7 0 0 1 21 8.5C21 14.5 12 20 12 20Z"/></svg></button>
   <button class="round dots3" data-menu="${l.id}" aria-label="More for this look"><svg viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
@@ -94,11 +96,12 @@ const installTip = () => installed() ? "" : /iPhone|iPad/.test(navigator.userAge
   ? "<p><strong>Do this first:</strong> tap Share in Safari, then Add to Home Screen, and open HiiiFashion from there. Safari can clear closets kept in a browser tab.</p>"
   : "<p><strong>Do this first:</strong> choose Install or Add to Home Screen in your browser's menu, so your closet is kept safely.</p>";
 function drawStart() {
+  if (styling) { view.innerHTML = `<div class="start"><h2>${esc(guest?.name || "Their")} closet has no looks yet.</h2><button class="btn go" data-do="make">Make a look</button></div>`; return; }
   view.innerHTML = `<div class="start"><h2>Get dressed faster with clothes you already own.</h2>${installTip()}
   <ol class="steps"><li>Add photos of your clothes. The backgrounds come off by themselves.</li><li>Put them together as a look, with a mirror photo if you have one.</li><li>Each morning, swipe, swap anything dirty and go.</li></ol>
   <button class="btn go" data-do="add">Add ${pieces.size ? "more" : "your first"} pieces</button>${pieces.size > 1 ? '<button class="btn dark" data-do="make">Make a look</button>' : ""}
   <label class="btn pick">Open a closet file<input type="file" data-import accept=".json,application/json"></label><button class="btn" data-do="settings">Settings and sync</button>
-  <p>Your closet stays on this device unless you turn on sync or chat. No account, no ads, no tracking.</p></div>`;
+  <p>Your closet stays on this device unless you turn on sync, chat or sharing. No ads, no tracking.</p></div>`;
 }
 function filterSheet() {
   const chip = (key, value, label) => `<button class="chip" data-filter="${key}" data-value="${value}" aria-pressed="${key === "favorites" ? filter.favorites === !!value : filter[key] === value}">${label}</button>`;
@@ -115,20 +118,21 @@ function lookOpen(id) {
 const showBoard = id => { if (looks.get(id)?.photos.length) low.add(id); refresh(id); };
 function menuSheet(id) {
   const l = looks.get(id), worn = [...wears.values()].filter(w => w.lookID === id).length, row = (key, label, note = "") => `<button class="row" data-${key}="${id}"><strong>${label}</strong><span>${esc(note)}</span></button>`;
-  sheet(`${head(l.name)}<div>${row("editboard", "Edit board", "Move, resize and layer")}${row("selfies", "Selfies", l.photos.length || "Add one")}${row("edit", "Edit details", `${WEATHER[l.weather]}, ${OCCASIONS[l.occasion].toLowerCase()}`)}${row("history", "Wear history", worn ? count(worn, "time") : "Not worn yet")}${row("planlook", "Plan a day", [...plans.values()].filter(p => p.lookID === id && p.id >= dayKey(Date.now())).map(p => p.id).sort().slice(0, 1).map(k => nice(dayTime(k)))[0] || "")}${row("collect", "Add to a trip or collection")}${row("double", "Make a copy")}${row("share", "Share")}${row("droplook", "Delete look")}</div>`);
+  sheet(`${head(l.name)}<div>${row("editboard", "Edit board", "Move, resize and layer")}${row("selfies", "Selfies", l.photos.length || "Add one")}${row("edit", "Edit details", `${WEATHER[l.weather]}, ${OCCASIONS[l.occasion].toLowerCase()}`)}${styling ? "" : row("history", "Wear history", worn ? count(worn, "time") : "Not worn yet")}${styling ? "" : row("planlook", "Plan a day", [...plans.values()].filter(p => p.lookID === id && p.id >= dayKey(Date.now())).map(p => p.id).sort().slice(0, 1).map(k => nice(dayTime(k)))[0] || "")}${styling ? "" : row("collect", "Add to a trip or collection")}${row("double", "Make a copy")}${row("share", "Share")}${styling && guest?.base.looks.some(x => x.id === id) ? "" : row("droplook", "Delete look")}</div>`);
 }
 function selfieSheet(id) {
   const l = looks.get(id);
-  sheet(`${head("Selfies", l.photos.length ? "The first one shows on the look." : "Add a photo of you in this look.")}${l.photos.map((x, i) => `<div class="selfie"><img src="${esc(store.photoURL(x))}" alt="Photo ${i + 1} of ${esc(l.name)}"><div>${i ? `<button class="btn" data-first="${id}|${x}">Show first</button>` : "<strong>Shows first</strong>"}<button class="btn" data-unphoto="${id}|${x}">Remove</button></div></div>`).join("")}<label class="btn go pick">Add a selfie<input type="file" id="p-file" accept="image/*"></label><p id="p-msg" role="status"></p>`);
-  $("#p-file").onchange = async e => {
-    const file = e.target.files[0], key = "l-" + newID(); if (!file) return;
+  sheet(`${head("Selfies", l.photos.length ? "The first one shows on the look." : "Add a photo of you in this look.")}${l.photos.map((x, i) => `<div class="selfie"><img src="${esc(store.photoURL(x))}" alt="Photo ${i + 1} of ${esc(l.name)}"><div>${i ? `<button class="btn" data-first="${id}|${x}">Show first</button>` : "<strong>Shows first</strong>"}<button class="btn" data-unphoto="${id}|${x}">Remove</button></div></div>`).join("")}<div class="bar"><label class="btn go pick">Selfie, cut out<input type="file" data-new="l-" accept="image/*"></label><label class="btn go pick">Real photo<input type="file" data-new="r-" accept="image/*"></label></div><p class="hint">A real photo keeps the place you were in, such as an event.</p>${!styling || guest?.selfies ? `<button class="btn dark" data-ai="${id}">Make an AI picture</button>` : ""}<p id="p-msg" role="status"></p>`);
+  dlg.querySelectorAll("[data-new]").forEach(input => input.onchange = async e => {
+    const file = e.target.files[0], kind = e.target.dataset.new, key = kind + newID(); if (!file) return;
     $("#p-msg").textContent = "Getting the photo ready";
-    try { const whole = await shrink(file), blob = await cutOut(whole).catch(() => null) || whole, now = looks.get(id); if (await put({ photos: [[key, blob]], looks: [{ ...now, photos: [key, ...now.photos] }] })) { turned[id] = 0; refresh(id); if ($("#p-file")) selfieSheet(id); } }
+    try { const whole = await shrink(file), blob = kind === "l-" && await cutOut(whole).catch(() => null) || whole, now = looks.get(id); if (await put({ photos: [[key, blob]], looks: [{ ...now, photos: [key, ...now.photos] }] })) { turned[id] = 0; refresh(id); if ($("#p-msg")) selfieSheet(id); } }
     catch (x) { if ($("#p-msg")) $("#p-msg").textContent = x.message; }
-  };
+  });
 }
 const photosTo = async (id, change) => { const l = looks.get(id); if (await put({ looks: [{ ...l, photos: change(l.photos) }] })) { turned[id] = 0; refresh(id); selfieSheet(id); } };
 const menu = {
+  ai: id => makeSelfie(looks.get(id), async blob => { const key = "ai-" + newID(), now = looks.get(id); if (now && await put({ photos: [[key, blob]], looks: [{ ...now, photos: [key, ...now.photos] }] })) { turned[id] = 0; low.delete(id); shut(); nav.go("today", id); return true; } }, () => selfieSheet(id)),
   editboard: id => { shut(); editBoard(id, showBoard); }, selfies: selfieSheet, collect: id => collectSheet(id),
   first: v => { const [id, x] = v.split("|"); photosTo(id, all => [x, ...all.filter(y => y !== x)]); },
   unphoto: async v => { const [id, x] = v.split("|"), was = looks.get(id); await photosTo(id, all => all.filter(y => y !== x)); toast("Selfie removed.", "Undo", async () => { if (await put({ looks: [was] })) { refresh(id); if (dlg.open) selfieSheet(id); } }); },
@@ -196,11 +200,12 @@ function drawCloset() {
   drawGrid();
 }
 function pieceSheet(id) {
+  if (styling && guest?.base.pieces.some(p => p.id === id)) { const p = pieces.get(id); return sheet(`${head(p.name, [CATEGORIES[p.category], p.brand, p.color, p.size, p.wanted ? "To buy" : p.inWash ? "In the wash" : ""].filter(Boolean).join(", "))}<img class="shot tall" src="${esc(store.photoURL(p.photo))}" alt="${esc(p.name)}">`); }
   const p = pieces.get(id), used = [...looks.values()].filter(l => l.pieces.includes(id)), s = stats(data).rows.get(id);
   const facts = [s.wears ? `Worn ${count(s.wears, "time")}, last ${nice(s.last)}` : "No wears logged yet", s.perWear !== null && s.wears && `${money(s.perWear)} per wear`, used.length && `In ${count(used.length, "look")}`].filter(Boolean).join(". ");
   sheet(`${head(p.name, facts)}<img class="shot tall" id="f-shot" src="" alt="${esc(p.name)}">
   <div class="bar"><button class="btn" id="f-turn">Rotate</button><button class="btn" id="f-cut">Remove background</button><label class="btn pick">New photo<input type="file" id="f-file" accept="image/*"></label></div><p id="f-msg" role="status"></p>
-  <label class="check"><input type="checkbox" id="f-wash" ${p.inWash ? "checked" : ""}>In the wash</label>
+  <label class="check"><input type="checkbox" id="f-wash" ${p.inWash ? "checked" : ""}>In the wash</label><label class="check"><input type="checkbox" id="f-wanted" ${p.wanted ? "checked" : ""}>Not bought yet</label>
   <label>Name<input id="f-name" value="${esc(p.name)}" maxlength="80"></label><label>Category<select id="f-category">${options(CATEGORIES, p.category)}</select></label>
   <div class="two"><label>Brand<input id="f-brand" value="${esc(p.brand)}" maxlength="80"></label><label>Color<input id="f-color" value="${esc(p.color)}" maxlength="80"></label><label>Size<input id="f-size" value="${esc(p.size)}" maxlength="40"></label><label>Price<input id="f-price" type="number" inputmode="decimal" min="0" step="0.01" value="${p.price || ""}"></label></div>
   <label>Bought<input id="f-bought" type="date" value="${esc(p.bought)}"></label><label>Tags, with commas between<input id="f-tags" value="${esc(p.tags.join(", "))}" placeholder="linen, stage, summer"></label>
@@ -218,20 +223,20 @@ function pieceSheet(id) {
   $("#f-save").onclick = async () => {
     const link = $("#f-link").value.trim(), blob = photo.get(), key = "p-" + newID();
     if (link && !/^https?:\/\/\S+\.\S+/i.test(link)) { toast("The link should start with https://"); return; }
-    const next = { ...p, name: $("#f-name").value.trim() || p.name, category: $("#f-category").value, brand: $("#f-brand").value, color: $("#f-color").value, size: $("#f-size").value, price: Number($("#f-price").value) || 0, bought: $("#f-bought").value, tags: $("#f-tags").value.split(","), link, notes: $("#f-notes").value, inWash: $("#f-wash").checked, retired: $("#f-off").checked, ...(blob && { photo: key }) };
+    const next = { ...p, name: $("#f-name").value.trim() || p.name, category: $("#f-category").value, brand: $("#f-brand").value, color: $("#f-color").value, size: $("#f-size").value, price: Number($("#f-price").value) || 0, bought: $("#f-bought").value, tags: $("#f-tags").value.split(","), link, notes: $("#f-notes").value, inWash: $("#f-wash").checked, retired: $("#f-off").checked, wanted: $("#f-wanted").checked, ...(blob && { photo: key }) };
     if (await put({ photos: blob ? [[key, blob]] : [], pieces: [next] })) { shut(); nav.refresh(); }
   };
   $("#f-delete").onclick = () => used.length ? toast(`It's in ${count(used.length, "look")}. Mark it retired instead.`) : removeWithUndo("pieces", p, "Piece deleted.", () => { shut(); nav.refresh(); });
 }
 
 // ---------- Getting around
-const screens = { today: drawToday, closet: drawCloset, ask: drawChat, plan: drawPlan, stats: drawStats };
+const screens = { today: drawToday, closet: drawCloset, ask: drawChat, plan: drawPlan, stats: drawStats, people: drawPeople, review: drawReview, drafts: drawDrafts };
 function draw() {
   for (const b of document.querySelectorAll("nav button")) b.dataset.go === nav.tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   root.classList.toggle("looks", nav.tab === "today" && looks.size > 0);
   if (nav.tab !== "today" || !looks.size) { full = false; root.classList.remove("full"); }
-  $("header h1").textContent = { today: "HiiiFashion", closet: "Closet", ask: "Ask", plan: "Plan", stats: "Stats" }[nav.tab];
-  screens[nav.tab]();
+  $("header h1").textContent = { today: "HiiiFashion", closet: "Closet", ask: "Ask", plan: "Plan", stats: "Stats", people: "People", review: "New ideas", drafts: "Ideas" }[nav.tab];
+  screens[nav.tab](); styling ? guestNews() : badge();
 }
 /** Opens a tab. Looks reorder only here, so pages never move under your thumb. */
 nav.go = (name, look) => {
@@ -241,7 +246,7 @@ nav.go = (name, look) => {
 };
 /** Redraws after a change made elsewhere, such as by the chat or a sync. */
 nav.refresh = () => {
-  if (nav.tab === "ask") return;
+  if (["ask", "people", "review"].includes(nav.tab)) return;
   const d = $("#deck"); stale = !!d && (touching || between(d)); if (stale) return settle(); // wait for the swipe to finish
   const top = $(".page")?.scrollTop; nav.go(nav.tab); if (top) $(".page").scrollTop = top;
 };
@@ -260,7 +265,7 @@ Object.assign(actions, {
   },
 });
 Object.assign(taps, {
-  go: name => { showWaiting = false; if (name === "today" && nav.tab === "today" && looks.size) { here = 0; order = []; low.clear(); } nav.go(name); }, do: name => actions[name](),
+  go: name => { if (dlg.open) shut(); showWaiting = false; if (name === "today" && nav.tab === "today" && looks.size) { here = 0; order = []; low.clear(); } nav.go(name); }, do: name => actions[name](),
   filter: (key, b) => { const v = b.dataset.value; setFilter({ ...filter, [key]: key === "favorites" ? !!v : filter[key] === v ? "" : v }); here = 0; showWaiting = false; reorder(); draw(); filterSheet(); },
   fav: async id => { const l = looks.get(id); if (await put({ looks: [{ ...l, favorite: !l.favorite }] })) refresh(id); },
   flip: id => { turned[id] = (turned[id] || 0) + 1; refresh(id); }, full: () => setFull(!full), flat: v => { const [id, down] = v.split("|"); slideTo(document.getElementById("look-" + id)?.querySelector(".stack"), !!down); }, menu: menuSheet, ...menu,
@@ -309,5 +314,15 @@ document.addEventListener("visibilitychange", () => { if (document.hidden || ope
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 const blocked = () => { view.innerHTML = `<div class="start"><h2>Close your other HiiiFashion tabs.</h2><p>An older version is still open. Once it's closed, your closet opens here by itself.</p></div>`; };
-try { await store.open(() => { if (!dlg.open) nav.refresh(); }, blocked); nav.go("today"); startSync(); }
+if (styling) {
+  document.body.classList.add("guest");
+  const plan = $('nav [data-go="plan"]'); plan.dataset.go = "drafts"; plan.textContent = "Ideas"; $('nav [data-go="stats"]').remove();
+}
+try {
+  await store.open(() => { if (!dlg.open) nav.refresh(); }, blocked);
+  const invite = location.hash.match(/^#join=([\w-]{20,100})$/)?.[1];
+  if (styling) await openGuest();
+  nav.go("today"); if (!styling) startSync(); startSharing();
+  if (invite) openInvite(invite);
+}
 catch (e) { view.innerHTML = `<div class="start"><h2>Your closet can't open here.</h2><p>This browser is blocking storage. Try a normal window instead of a private one.</p></div>`; console.error(e); }

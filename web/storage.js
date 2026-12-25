@@ -1,17 +1,19 @@
 // Everything lives in this browser's IndexedDB. Only sync.js and chat.js send anything out, and only once the person sets them up.
 import { KINDS, cleanAll, usedPhotos, fromBase64 } from "./closet.js";
-let db, changed = () => {};
+let db; const told = [], room = new URLSearchParams(self.location?.search).get("for"), NAME = room && /^[0-9a-f-]{36}$/.test(room) ? `hiiifashion-for-${room}` : "hiiifashion";
 const done = tx => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error || new Error("Storage is full or blocked.")); });
 const ask = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const ALL = [...KINDS, "photos"];
 
 export const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 const blobs = new Map(), urls = new Map();
-const tabs = "BroadcastChannel" in self ? new BroadcastChannel("hiiifashion") : null;
+const tabs = "BroadcastChannel" in self ? new BroadcastChannel(NAME) : null;
 
+/** The closet being styled, when it belongs to someone else. Each one is kept apart from your own. */
+export const styling = NAME === "hiiifashion" ? "" : room;
 /** Opens the closet. `onBlocked` runs if an older version in another tab is holding it; this carries on once that tab closes. */
 export async function open(onOtherTab, onBlocked) {
-  const r = indexedDB.open("hiiifashion", 2);
+  const r = indexedDB.open(NAME, 2);
   r.onupgradeneeded = () => { for (const k of ALL) if (!r.result.objectStoreNames.contains(k)) k === "photos" ? r.result.createObjectStore(k) : r.result.createObjectStore(k, { keyPath: "id" }); };
   r.onblocked = onBlocked;
   db = await ask(r);
@@ -20,8 +22,8 @@ export async function open(onOtherTab, onBlocked) {
   if (tabs) tabs.onmessage = async () => { await load(); onOtherTab(); };
 }
 /** Calls back after every change made on this device. */
-export const onChange = f => changed = f;
-const told = () => { tabs?.postMessage("changed"); changed(); };
+export const onChange = f => told.push(f);
+const tell = () => { tabs?.postMessage("changed"); told.forEach(f => f()); };
 
 async function load() {
   const tx = db.transaction(ALL);
@@ -49,7 +51,7 @@ export async function put({ photos = [], remove = [], ...records }) {
   photos.forEach(p => keep(...p));
   for (const k of KINDS) for (const x of next[k]) { data[k].set(x.id, x); data.gone.delete(`${k}:${x.id}`); }
   remove.forEach(([k, id], i) => { data[k].delete(id); data.gone.set(gone[i].id, gone[i]); });
-  told();
+  tell();
 }
 export const remove = (kind, id) => put({ remove: [[kind, id]] });
 /** Every record as plain lists, for a backup or a sync. */

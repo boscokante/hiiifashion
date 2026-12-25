@@ -16,7 +16,7 @@ export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-$
 export const dayTime = key => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d, 12).getTime(); };
 export const isDay = v => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && dayKey(dayTime(v)) === v;
 
-export const available = p => !!p && !p.inWash && !p.retired;
+export const available = p => !!p && !p.inWash && !p.retired && !p.wanted;
 export const wearing = (look, swaps = {}) => look.pieces.map(id => swaps[id] || id);
 export const missing = (look, pieces, swaps) => wearing(look, swaps).filter(id => !available(pieces.get(id)));
 export const byWearOrder = pieces => (a, b) => WEAR_ORDER.indexOf(pieces.get(a)?.category) - WEAR_ORDER.indexOf(pieces.get(b)?.category);
@@ -84,7 +84,7 @@ export function stats({ pieces, wears }, now = Date.now()) {
   const rows = new Map([...pieces.values()].map(p => [p.id, { piece: p, wears: 0, last: 0 }]));
   for (const w of wears.values()) for (const id of new Set(w.pieces)) { const r = rows.get(id); if (r) { r.wears++; r.last = Math.max(r.last, w.date); } }
   const all = [...rows.values()]; for (const r of all) r.perWear = r.piece.price > 0 ? r.piece.price / Math.max(1, r.wears) : null;
-  const mine = all.filter(r => !r.piece.retired);
+  const mine = all.filter(r => !r.piece.retired && !r.piece.wanted);
   const recent = mine.filter(r => r.last > now - 90 * DAY);
   return {
     rows, count: mine.length, value: mine.reduce((n, r) => n + (r.piece.price || 0), 0), priced: mine.filter(r => r.piece.price > 0).length, recent: recent.length,
@@ -97,7 +97,7 @@ export function stats({ pieces, wears }, now = Date.now()) {
 export function toCSV(data) {
   const { rows } = stats(data), cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const head = ["Name", "Category", "Brand", "Color", "Size", "Price", "Bought", "Wears", "Cost per wear", "Last worn", "Status", "Tags", "Link", "Notes"];
-  return [head, ...[...rows.values()].map(({ piece: p, wears, last, perWear }) => [p.name, CATEGORIES[p.category], p.brand, p.color, p.size, p.price || "", p.bought, wears, perWear === null ? "" : perWear.toFixed(2), last ? dayKey(last) : "", p.retired ? "Retired" : p.inWash ? "In the wash" : "Ready", p.tags.join("; "), p.link, p.notes])]
+  return [head, ...[...rows.values()].map(({ piece: p, wears, last, perWear }) => [p.name, CATEGORIES[p.category], p.brand, p.color, p.size, p.price || "", p.bought, wears, perWear === null ? "" : perWear.toFixed(2), last ? dayKey(last) : "", p.retired ? "Retired" : p.wanted ? "To buy" : p.inWash ? "In the wash" : "Ready", p.tags.join("; "), p.link, p.notes])]
     .map(r => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
@@ -111,7 +111,7 @@ const board = v => { const seen = new Set(); return (Array.isArray(v) ? v : []).
 const pick = (all, v, or) => Object.hasOwn(all, v) ? v : or;
 export const isLink = v => { try { return ["http:", "https:"].includes(new URL(v).protocol); } catch { return false; } };
 const shape = {
-  pieces: p => ({ name: str(p.name) || "Unnamed piece", category: pick(CATEGORIES, p.category, "extras"), photo: isID(p.photo) ? p.photo : "", inWash: !!p.inWash, retired: !!p.retired, brand: str(p.brand), color: str(p.color), size: str(p.size, 40), price: Math.max(0, num(p.price)), bought: day(p.bought), link: isLink(p.link) ? str(p.link, 1000) : "", tags: texts(p.tags, 40), notes: str(p.notes, 1000), added: num(p.added) }),
+  pieces: p => ({ name: str(p.name) || "Unnamed piece", category: pick(CATEGORIES, p.category, "extras"), photo: isID(p.photo) ? p.photo : "", inWash: !!p.inWash, retired: !!p.retired, brand: str(p.brand), color: str(p.color), size: str(p.size, 40), price: Math.max(0, num(p.price)), bought: day(p.bought), link: isLink(p.link) ? str(p.link, 1000) : "", tags: texts(p.tags, 40), notes: str(p.notes, 1000), added: num(p.added), ...(p.wanted && { wanted: true }) }),
   looks: l => ({ name: str(l.name) || "Unnamed look", photos: ids(l.photos), pieces: ids(l.pieces), weather: pick(WEATHER, l.weather, "mild"), occasion: pick(OCCASIONS, l.occasion, "casual"), favorite: !!l.favorite, lovedBy: texts(l.lovedBy, 40), added: num(l.added), ...(l.board?.length && { board: board(l.board) }) }),
   wears: w => Number.isFinite(w.date) && { date: w.date, lookID: isID(w.lookID) ? w.lookID : "", name: str(w.name), pieces: ids(w.pieces), verdict: ["again", "change"].includes(w.verdict) ? w.verdict : "", note: str(w.note, 500) },
   plans: p => isDay(p.id) && isID(p.lookID) && { lookID: p.lookID, note: str(p.note, 500) },

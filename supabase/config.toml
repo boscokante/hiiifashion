@@ -1,0 +1,4 @@
+project_id = "hiiifashion"
+# The function checks its own sign-ins, so guests never get an account or a key for the whole project.
+[functions.hiiifashion]
+verify_jwt = false

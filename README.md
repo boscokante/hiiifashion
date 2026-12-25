@@ -9,9 +9,11 @@ Pick a complete outfit from clothes you already own. Free and open source, made 
 - Plan looks on a calendar, group them into trips and collections, and log what you wore.
 - For a trip, see if your clothes should fit your bag and what you could leave home.
 - See cost per wear, what you wear most and what you haven't touched lately. Save it all as a spreadsheet.
+- Invite a stylist, family or friends to propose looks and things to buy. You accept or reject each one.
+- Add real photos from the places you wore a look, or make an AI picture of yourself in it with your own OpenAI key.
 - Ask Claude for an outfit, or tell it what to add or change. Every change has an Undo.
 
-It runs in the browser on iPhone and Android and can be added to the home screen. There is no account, ads or tracking.
+It runs in the browser on iPhone and Android and can be added to the home screen. There are no ads or tracking, and you only need an account to style each other.
 
 ## Your data
 
@@ -19,6 +21,9 @@ Your closet and photos stay on your device unless you turn on one of these:
 
 - **Chat** uses your own [Claude API key](https://platform.claude.com/keys/api-keys), kept only on your device. Your closet list, messages and the photos Claude needs go to Anthropic. If Claude Opus 5.6 declines a request, another Claude model may answer.
 - **Sync** keeps your closet in a private GitHub repository you own, using a token you make for that one repository. The app refuses to sync to a public one.
+
+- **Style each other** puts a copy of your pieces and looks on the sharing server for the people you invite. Prices, notes, wears and plans stay on your device. Selfies are shared only if you say so. The server's owner could read that copy. Stop sharing to delete it.
+- **AI selfies** use your own OpenAI key, kept only on your device. The photo you pick and the clothes go to OpenAI.
 
 Save a closet file from **Settings** now and then, because clearing your browser data clears your closet too.
 
@@ -40,6 +45,9 @@ Then open http://127.0.0.1:8765. To host your own copy, put the `web` folder on 
 | `web/commands.js` | Every change the AI can make, shared by the chat and the command line |
 | `web/app.js`, `add.js`, `plan.js`, `chat.js`, `settings.js` | Screens. `ui.js` has what they share |
 | `web/board.js` | The collage editor and the cutouts it uses |
+| `web/share.js`, `proposals.js`, `server.js` | Styling each other, and the app's side of the sharing server |
+| `web/selfie.js` | AI pictures through OpenAI |
+| `supabase/` | The sharing server: one function and the tables only it can reach |
 | `web/ai.js` | Talks to Claude |
 | `web/cutout-worker.js`, `mask.js` | Background removal on the device |
 | `web/storage.js`, `sync.js`, `sw.js` | Saving, syncing and working offline |
@@ -48,6 +56,8 @@ Then open http://127.0.0.1:8765. To host your own copy, put the `web` folder on 
 | `ios/` | Early native iPhone version (needs Xcode and XcodeGen). It doesn't have the newer features |
 
 Run the tests with `node --test web/test/*.test.mjs`.
+
+To run your own sharing server, make a Supabase project, run `supabase/schema.sql` in it, deploy with `supabase functions deploy hiiifashion --no-verify-jwt`, and put its address in `web/server.js` and the `connect-src` line of `web/index.html`. Set the secrets `RESEND_API_KEY` and `HIIIFASHION_MAIL_FROM` to turn on email sign-in codes.
 
 ## Change your closet with a coding agent
 

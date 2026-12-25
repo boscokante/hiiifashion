@@ -6,13 +6,13 @@ import { pieces, looks, $, esc, count, day, put, toast, shut, sheet, head, choos
 // ---------- Cutouts. Photos are kept on white, so the white around a piece is cleared here to let pieces overlap.
 const cuts = new Map();
 /** The photo with its white surroundings cleared and trimmed: { url, ratio, solid(x, y) }. Small things such as chains also lose the white inside them. */
-export function cutout(id, holes = false) {
+export function cutout(id, holes = false, load = store.photo) {
   const key = id + holes;
-  if (!cuts.has(key)) cuts.set(key, make(id, holes).catch(() => null).then(c => { if (!c) cuts.delete(key); return c; }));
+  if (!cuts.has(key)) cuts.set(key, make(id, holes, load).catch(() => null).then(c => { if (!c) cuts.delete(key); return c; }));
   return cuts.get(key);
 }
-async function make(id, holes) {
-  const blob = store.photo(id); if (!blob) return null;
+async function make(id, holes, load) {
+  const blob = await load(id); if (!blob) return null;
   const im = await createImageBitmap(blob), k = Math.min(1, 800 / Math.max(im.width, im.height)), W = Math.max(1, Math.round(im.width * k)), H = Math.max(1, Math.round(im.height * k));
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, W, H); im.close?.();
@@ -46,12 +46,13 @@ async function make(id, holes) {
   return { url: URL.createObjectURL(png), ratio: h / w, solid: (x, y) => x >= 0 && y >= 0 && x < 1 && y < 1 && a[(Math.floor(y * 48) * 48 + Math.floor(x * 48)) * 4 + 3] > 40 };
 }
 
-const cutOf = i => i.photo ? cutout(i.id) : cutout(pieces.get(i.show || i.id)?.photo, pieces.get(i.show || i.id)?.category === "extras");
+const own = { piece: id => pieces.get(id), photo: store.photo };
+const cutOf = (i, from) => { const p = from.piece(i.show || i.id); return i.photo ? cutout(i.id, false, from.photo) : cutout(p?.photo, p?.category === "extras", from.photo); };
 /** Loads the cutouts and gives every item on a look's board. Pieces the board doesn't have yet get a tidy spot. */
-async function layout(l, swaps = {}, saved = l.board || []) {
-  const all = [...saved.filter(i => i.photo ? store.photo(i.id) : l.pieces.includes(i.id)), ...l.pieces.filter(id => !saved.some(i => i.id === id)).map(id => ({ id, isNew: true }))].map(i => ({ ...i, ...(!i.photo && { show: swaps[i.id] || i.id }) })).filter(i => i.photo || pieces.has(i.show));
-  await Promise.all(all.map(async i => { i.cut = await cutOf(i) || { url: "", ratio: 1, solid: () => true }; }));
-  const spots = new Map(autoBoard(all.filter(i => !i.photo).map(i => ({ id: i.id, category: pieces.get(i.show).category, ratio: i.cut.ratio }))).map(s => [s.id, s]));
+async function layout(l, swaps = {}, saved = l.board || [], from = own) {
+  const all = [...saved.filter(i => i.photo ? from !== own || store.photo(i.id) : l.pieces.includes(i.id)), ...l.pieces.filter(id => !saved.some(i => i.id === id)).map(id => ({ id, isNew: true }))].map(i => ({ ...i, ...(!i.photo && { show: swaps[i.id] || i.id }) })).filter(i => i.photo || from.piece(i.show));
+  await Promise.all(all.map(async i => { i.cut = await cutOf(i, from) || { url: "", ratio: 1, solid: () => true }; }));
+  const spots = new Map(autoBoard(all.filter(i => !i.photo).map(i => ({ id: i.id, category: from.piece(i.show).category, ratio: i.cut.ratio }))).map(s => [s.id, s]));
   return all.map(({ isNew, ...i }) => isNew ? { ...i, ...spots.get(i.id) } : i);
 }
 const nameOf = i => i.photo ? "Photo of you" : pieces.get(i.show || i.id)?.name || "Piece";
@@ -61,9 +62,11 @@ const seen = new IntersectionObserver(all => all.forEach(e => { if (e.isIntersec
 export const watch = el => el.querySelectorAll("[data-board]").forEach(b => seen.observe(b));
 async function fill(b) {
   const l = looks.get(b.dataset.board); if (!l) return;
-  const items = await layout(l, day.swaps[l.id]);
-  b.innerHTML = items.map(i => `<img src="${esc(i.cut.url)}" alt="${esc(nameOf(i))}" style="${place(i)}">`).join("");
+  fillWith(b, await layout(l, day.swaps[l.id]), own);
 }
+const fillWith = (b, items, from) => { b.innerHTML = items.map(i => `<img src="${esc(i.cut.url)}" alt="${esc(i.photo ? "Photo" : from.piece(i.show)?.name || "Piece")}" style="${place(i)}">`).join(""); };
+/** Draws the board of a look that isn't in this closet yet. `piece` and `photo` say where to find its parts. */
+export async function draftBoard(el, l, piece, photo) { const from = { piece, photo }; fillWith(el, await layout(l, {}, l.board || [], from), from); }
 /** A saved board as a picture to share. */
 export async function boardPhoto(l, wide = 1080) {
   const items = await layout(l, day.swaps[l.id]), c = document.createElement("canvas"); c.width = wide; c.height = wide * 4 / 3;
