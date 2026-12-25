@@ -2,7 +2,7 @@
 import { describe, run } from "./commands.js";
 import { newID, KINDS } from "./closet.js";
 import * as store from "./storage.js";
-import { shrink, cutOut } from "./photos.js";
+import { shrink, cutOut, turn } from "./photos.js";
 import { data, pieces, looks, $, view, esc, recall, put, toast, day, setSwaps, nav, card, lookCard, actions, taps } from "./ui.js";
 
 const told = []; // things to tell Claude with the next message
@@ -51,8 +51,8 @@ async function act(m, name, input) {
   if ("photo" in input) {
     const whole = photos[input.photo], id = name === "save_look" ? out.put.looks[0].photos[0] : out.put.pieces[0].photo;
     let blob = whole; if (name === "save_piece") { try { blob = await cutOut(whole) || whole; } catch {} }
-    add.push([id, blob]);
-  }
+    add.push([id, out.turn ? await turn(blob, out.turn.by) : blob]);
+  } else if (out.turn) { const old = store.photo(out.turn.from); if (!old) throw new Error("That photo isn't on this device."); add.push([out.turn.to, await turn(old, out.turn.by)]); }
   for (const k of KINDS) for (const r of out.put?.[k] || []) if (!back.records.has(`${k}:${r.id}`)) back.records.set(`${k}:${r.id}`, data[k].get(r.id) || null);
   for (const [k, id] of out.remove || []) if (!back.records.has(`${k}:${id}`)) back.records.set(`${k}:${id}`, data[k].get(id) || null);
   if (out.put || out.remove) await store.put({ ...out.put, photos: add, remove: out.remove });

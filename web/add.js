@@ -1,7 +1,7 @@
 // Adding clothes: many photos at once, backgrounds removed, names filled in.
 import { CATEGORIES, newID } from "./closet.js";
 import * as store from "./storage.js";
-import { shrink, cutOut } from "./photos.js";
+import { shrink, cutOut, turn } from "./photos.js";
 import { $, dlg, esc, count, recall, put, toast, shut, sheet, head, options, nav, taps, actions } from "./ui.js";
 
 let rows = [];
@@ -36,7 +36,7 @@ function drawRow(r) {
   const el = document.getElementById("a-" + r.id); if (!el) return;
   const typed = el.querySelector("input"); if (typed) { r.name = typed.value; r.category = el.querySelector("select").value; }
   el.innerHTML = `${r.url ? `<img src="${r.cutURL && !r.plain ? r.cutURL : r.url}" alt="">` : "<span></span>"}<div>${r.state === "bad" ? `<p>${esc(r.error)}</p>` : `<input value="${esc(r.name)}" maxlength="80" placeholder="Name" aria-label="Name"><select aria-label="Category">${options(CATEGORIES, r.category)}</select><p>${r.state !== "ready" ? "Removing the background" : esc(r.error || "")}</p>`}
-  <div class="bar">${r.cut ? `<button class="plain" data-plain="${r.id}">${r.plain ? "Remove background" : "Keep background"}</button>` : ""}<button class="plain" data-drop="${r.id}">Leave out</button></div></div>`;
+  <div class="bar">${r.state === "ready" ? `<button class="plain" data-rotate="${r.id}">Rotate</button>` : ""}${r.cut ? `<button class="plain" data-plain="${r.id}">${r.plain ? "Remove background" : "Keep background"}</button>` : ""}<button class="plain" data-drop="${r.id}">Leave out</button></div></div>`;
 }
 const read = () => rows.forEach(r => { const el = document.getElementById("a-" + r.id), i = el?.querySelector("input"); if (i) { r.name = i.value.trim(); r.category = el.querySelector("select").value; } });
 function drawEnd() {
@@ -45,6 +45,14 @@ function drawEnd() {
   $("#a-name").hidden = !good.length || !!busy || !recall("hf-ai", {}).key;
 }
 taps.plain = id => { const r = rows.find(x => x.id === id); r.plain = !r.plain; drawRow(r); };
+async function rotate(r, by) {
+  try {
+    const whole = await turn(r.whole, by), cut = r.cut && await turn(r.cut, by);
+    URL.revokeObjectURL(r.url); URL.revokeObjectURL(r.cutURL);
+    r.whole = whole; r.url = URL.createObjectURL(whole); if (cut) { r.cut = cut; r.cutURL = URL.createObjectURL(cut); }
+  } catch (e) { toast(e.message); }
+}
+taps.rotate = async (id, b) => { const r = rows.find(x => x.id === id); b.disabled = true; $("#a-save").disabled = true; await rotate(r, "left"); if (alive(r)) { drawRow(r); drawEnd(); } };
 taps.drop = id => { rows = rows.filter(r => r.id !== id); document.getElementById("a-" + id).remove(); drawEnd(); };
 async function nameAll() {
   const b = $("#a-name"), good = rows.filter(r => r.state === "ready"); b.disabled = true; $("#a-msg").textContent = "Looking at your photos";
@@ -52,7 +60,7 @@ async function nameAll() {
     const { nameClothes, MODELS } = await import("./ai.js"), s = recall("hf-ai", {});
     for (let i = 0; i < good.length; i += 10) {
       const some = good.slice(i, i + 10), shots = await Promise.all(some.map(async r => (await store.toDataURL(await shrink(r.cut || r.whole, 640, .8))).split(",")[1]));
-      for (const x of await nameClothes({ key: s.key, model: MODELS[s.model] ? s.model : Object.keys(MODELS)[0] }, shots)) { const r = some[x.photo - 1]; if (!r || !alive(r)) continue; const el = document.getElementById("a-" + r.id); el.querySelector("input").value = x.name.slice(0, 80); el.querySelector("select").value = x.category; r.color = x.color; r.brand = x.brand; drawRow(r); }
+      for (const x of await nameClothes({ key: s.key, model: MODELS[s.model] ? s.model : Object.keys(MODELS)[0] }, shots)) { const r = some[x.photo - 1]; if (!r || !alive(r)) continue; const el = document.getElementById("a-" + r.id); el.querySelector("input").value = x.name.slice(0, 80); el.querySelector("select").value = x.category; r.color = x.color; r.brand = x.brand; if (x.turn !== "none") await rotate(r, x.turn); drawRow(r); }
     }
     $("#a-msg").textContent = "Check the names, then add them.";
   } catch (e) { $("#a-msg").textContent = e.message; }

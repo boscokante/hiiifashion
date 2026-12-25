@@ -15,6 +15,16 @@ export async function shrink(file, side = 1400, quality = .85) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+/** Turns a photo: left, right or upside_down. */
+export async function turn(blob, by) {
+  const im = await createImageBitmap(blob), side = by !== "upside_down", c = document.createElement("canvas");
+  c.width = side ? im.height : im.width; c.height = side ? im.width : im.height;
+  const g = c.getContext("2d"); g.translate(c.width / 2, c.height / 2); g.rotate({ left: -.5, right: .5, upside_down: 1 }[by] * Math.PI); g.drawImage(im, -im.width / 2, -im.height / 2); im.close?.();
+  const out = await new Promise(r => c.toBlob(r, "image/jpeg", .93));
+  if (!out) throw new Error("That photo couldn't be turned.");
+  return out;
+}
+
 let worker, rest, line = Promise.resolve();
 const stop = error => { worker?.terminate(); worker = null; error && waiting?.no(error); };
 let waiting;

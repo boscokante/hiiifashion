@@ -16,6 +16,12 @@ test("adds and changes a piece without losing other details", () => {
   go(data, "save_piece", { id: hat.id, price: 12.5 });
   assert.deepEqual([data.pieces.get(hat.id).name, data.pieces.get(hat.id).price, data.pieces.get(hat.id).photo], ["Hat", 12.5, "p-1"]);
 });
+test("turning a saved photo makes a new one and keeps the piece", () => {
+  const data = closet(); assert.throws(() => run("save_piece", { id: "tee", turn: "left" }, { data }), /no photo/);
+  data.pieces.get("tee").photo = "p-old"; const out = go(data, "save_piece", { id: "tee", turn: "left" }), tee = data.pieces.get("tee");
+  assert.deepEqual([out.turn.from, out.turn.by, out.turn.to === tee.photo, tee.photo !== "p-old", "turn" in tee], ["p-old", "left", true, true, false]);
+  assert.throws(() => run("save_piece", { id: "tee", turn: "sideways" }, { data }), /isn't valid/);
+});
 test("refuses bad input and changes nothing", () => {
   const data = closet(), before = JSON.stringify([...data.pieces]);
   for (const [n, i] of [["save_piece", { name: "X" }], ["save_piece", { id: "nope", name: "X" }], ["save_piece", { id: "tee", photo: 3 }], ["save_piece", { id: "tee", color: 5 }], ["save_piece", { id: "tee", link: "javascript:alert(1)" }], ["mark_pieces", { ids: ["tee"] }], ["save_look", { name: "A", pieces: ["tee"] }], ["plan_look", { date: "2026-02-30", look: "day" }], ["log_wear", { look: "day", date: "2999-01-01" }], ["save_piece", { id: "tee", sneaky: 1 }], ["save_look", { id: "constructor", name: "A" }], ["launch", {}]])

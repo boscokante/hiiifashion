@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Changes a synced closet folder (closet.json and photos/) from the command line, with the same commands the AI chat uses.
 // Made for coding agents such as Claude Code. Needs Node 20 or later. Photos need a Mac, for its built-in sips tool.
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, existsSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, existsSync, renameSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -43,6 +43,7 @@ try {
     const ids = Object.fromEntries(files.map((_, i) => [i + 1, `${name === "save_look" ? "l" : "p"}-${newID()}`]));
     const out = run(name, input, { data, photos: ids, now });
     if ("photo" in input) { mkdirSync(shots, { recursive: true }); writeFileSync(join(shots, ids[input.photo]), await prepare(files[input.photo - 1], name === "save_piece" && !keep)); }
+    if (out.turn) { const f = join(shots, out.turn.to); if (out.turn.from !== out.turn.to) copyFileSync(join(shots, out.turn.from), f); execFileSync("sips", ["-r", { left: "270", right: "90", upside_down: "180" }[out.turn.by], "-s", "format", "jpeg", "-s", "formatOptions", "93", f], { stdio: ["ignore", "ignore", "pipe"] }); }
     if (out.put || out.remove) { apply(data, out, now); save(Object.fromEntries(KINDS.map(k => [k, [...data[k].values()]]))); }
     console.log(out.result);
   }

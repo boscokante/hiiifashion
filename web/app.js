@@ -1,6 +1,6 @@
 import { WEATHER, OCCASIONS, CATEGORIES, available, missing, pickLooks, alternatives, newID, dayKey, stats, byWearOrder } from "./closet.js";
 import * as store from "./storage.js";
-import { shrink, cutOut, poster } from "./photos.js";
+import { shrink, cutOut, poster, turn } from "./photos.js";
 import { data, pieces, looks, wears, plans, $, view, dlg, esc, count, nice, money, recall, remember, actions, taps, nav, day, setSwaps, onNow, put, toast, removeWithUndo, shut, sheet, head, options, pic, card, give } from "./ui.js";
 import { addSheet } from "./add.js";
 import { drawPlan, dayPicker } from "./plan.js";
@@ -127,7 +127,7 @@ function pieceSheet(id) {
   const p = pieces.get(id), used = [...looks.values()].filter(l => l.pieces.includes(id)), s = stats(data).rows.get(id);
   const facts = [s.wears ? `Worn ${count(s.wears, "time")}, last ${nice(s.last)}` : "No wears logged yet", s.perWear !== null && s.wears && `${money(s.perWear)} per wear`, used.length && `In ${count(used.length, "look")}`].filter(Boolean).join(". ");
   sheet(`${head(p.name, facts)}<img class="shot tall" id="f-shot" src="" alt="${esc(p.name)}">
-  <div class="bar"><button class="btn" id="f-cut">Remove background</button><label class="btn pick">New photo<input type="file" id="f-file" accept="image/*"></label></div><p id="f-msg" role="status"></p>
+  <div class="bar"><button class="btn" id="f-turn">Rotate</button><button class="btn" id="f-cut">Remove background</button><label class="btn pick">New photo<input type="file" id="f-file" accept="image/*"></label></div><p id="f-msg" role="status"></p>
   <label class="check"><input type="checkbox" id="f-wash" ${p.inWash ? "checked" : ""}>In the wash</label>
   <label>Name<input id="f-name" value="${esc(p.name)}" maxlength="80"></label><label>Category<select id="f-category">${options(CATEGORIES, p.category)}</select></label>
   <div class="two"><label>Brand<input id="f-brand" value="${esc(p.brand)}" maxlength="80"></label><label>Color<input id="f-color" value="${esc(p.color)}" maxlength="80"></label><label>Size<input id="f-size" value="${esc(p.size)}" maxlength="40"></label><label>Price<input id="f-price" type="number" inputmode="decimal" min="0" step="0.01" value="${p.price || ""}"></label></div>
@@ -136,7 +136,8 @@ function pieceSheet(id) {
   <label class="check"><input type="checkbox" id="f-off" ${p.retired ? "checked" : ""}>Retired: keep it in history, stop suggesting it</label>
   <button class="btn go stick" id="f-save">Save</button><button class="plain" id="f-delete">Delete this piece</button>`);
   const shot = $("#f-shot"), msg = $("#f-msg"), photo = photoField($("#f-file"), shot, msg), old = store.photo(p.photo);
-  old ? shot.src = store.photoURL(p.photo) : shot.hidden = true; $("#f-cut").disabled = !old; $("#f-file").addEventListener("change", () => $("#f-cut").disabled = false);
+  old ? shot.src = store.photoURL(p.photo) : shot.hidden = true; $("#f-cut").disabled = $("#f-turn").disabled = !old; $("#f-file").addEventListener("change", () => $("#f-cut").disabled = $("#f-turn").disabled = false);
+  $("#f-turn").onclick = async e => { const b = e.target; b.disabled = true; try { const out = await turn(photo.get() || old, "left"); if (b.isConnected) { photo.show(out); msg.textContent = "Tap Save to keep it."; } } catch (x) { msg.textContent = x.message; } b.disabled = false; };
   $("#f-cut").onclick = async e => {
     const b = e.target; b.disabled = true; msg.textContent = "Removing the background. The first time takes longer.";
     try { const from = photo.get() || old, cut = await cutOut(from); if (!b.isConnected) return; if (cut === from) msg.textContent = "The background is already gone."; else if (cut) { photo.show(cut); msg.textContent = "Tap Save to keep it, or close to leave it as it was."; } else msg.textContent = "No piece stood out from the background. Try a plainer background."; } catch (x) { msg.textContent = x.message; }

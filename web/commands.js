@@ -8,6 +8,7 @@ export const TOOLS = [
   tool("save_piece", "Add a piece of clothing, or change one when id is given. When changing, send only the fields that change. A new piece needs a name and category.", {
     id: text("Id of the piece to change. Leave out to add a new one."), name: text("Short everyday name, such as Green cardigan"), category: one(CATEGORIES, "extras covers hats, jewelry, bags, belts, glasses and socks"),
     photo: { type: "integer", description: "Number of an attached photo that shows this piece. The background is removed automatically." },
+    turn: { type: "string", enum: ["left", "right", "upside_down"], description: "Turn the piece's photo when it lies sideways or upside down, so tops hang from the shoulders and pants from the waist. left turns it 90 degrees counterclockwise, right 90 degrees clockwise. Works on the attached photo or the one already saved." },
     brand: text("Brand"), color: text("Main color"), size: text("Size"), price: { type: "number", description: "What it cost, as a plain number" }, bought: text("Purchase date, YYYY-MM-DD"), link: text("Product web address"), tags: list("Short tags. Replaces the old tags."), notes: text("Notes"),
   }),
   tool("mark_pieces", "Mark pieces as in the wash or clean, or as retired or back in use.", { ids: list("Piece ids"), in_wash: bool("true for in the wash, false for clean"), retired: bool("true to stop suggesting it, false to bring it back") }, ["ids"]),
@@ -42,7 +43,7 @@ export function describe(data, swaps = {}, now = Date.now()) {
 }
 
 /**
- * Runs one command. Changes nothing itself: returns { result, put, remove, swaps, show } for the caller to save.
+ * Runs one command. Changes nothing itself: returns { result, put, remove, swaps, show, turn } for the caller to save.
  * photos maps an attached photo's number to its stored photo id.
  */
 export function run(name, input, { data, swaps = {}, photos = {}, now = Date.now() }) {
@@ -68,7 +69,15 @@ export function run(name, input, { data, swaps = {}, photos = {}, now = Date.now
       if (input.link && !isLink(input.link)) throw new Error("link must be a full web address.");
       day(input.bought, "bought");
       const p = { ...(id ? get("pieces", id) : { id: newID(), added: now, tags: [], inWash: false, retired: false }), ...rest, ...("photo" in input && { photo: photo() }) };
-      return put("pieces", p, `${id ? "Changed" : "Added"} ${p.name}. Its id is ${p.id}.`);
+      let turn;
+      if (input.turn) {
+        if (!p.photo) throw new Error("That piece has no photo to turn.");
+        turn = { from: p.photo, by: input.turn };
+        // A saved photo never changes, so other devices notice the new one.
+        if (!("photo" in input)) p.photo = `p-${newID()}`;
+        turn.to = p.photo;
+      }
+      return { ...put("pieces", p, `${id ? "Changed" : "Added"} ${p.name}. Its id is ${p.id}.`), ...(turn && { turn }) };
     }
     case "mark_pieces": {
       if (!("in_wash" in input) && !("retired" in input)) throw new Error("Say in_wash or retired.");
