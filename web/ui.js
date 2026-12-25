@@ -14,9 +14,9 @@ export const remember = (k, v) => { try { v === null ? localStorage.removeItem(k
 export const actions = {}, taps = {}, nav = { tab: "today", go() {}, refresh() {} };
 
 // Swaps last until tomorrow unless saved as a new look.
-const kept = recall("hf-swaps", {});
+const kept = recall("hf-today", {}); remember("hf-swaps", null);
 export const day = { swaps: kept.day === dayKey(Date.now()) ? kept.swaps : {} };
-export const setSwaps = next => { day.swaps = next; remember("hf-swaps", { day: dayKey(Date.now()), swaps: next }); };
+export const setSwaps = next => { day.swaps = next; remember("hf-today", { day: dayKey(Date.now()), swaps: next }); };
 export const onNow = l => wearing(l, day.swaps[l.id]);
 
 /** Runs a save. Tells the person if it fails and returns whether it worked. */

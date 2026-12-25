@@ -39,10 +39,10 @@ function list(l) {
 }
 function page(l) {
   const mine = day.swaps[l.id] || {}, n = l.photos.length, at = (turned[l.id] || 0) % (n || 1), gone = missing(l, pieces, mine), worn = [...wears.values()].filter(w => w.lookID === l.id).map(w => w.date), last = Math.max(0, ...worn);
-  const info = [plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && `Worn ${worn.length === 1 ? "once" : count(worn.length, "time")}, last ${nice(last)}`].filter(Boolean);
-  const down = depthOf(l.id) > 0, swapped = Object.entries(mine).slice(0, 2).map(([a, b]) => `<button class="in" data-swap="${l.id}|${a}">${pic(pieces.get(b))}Instead of ${esc(pieces.get(a)?.name || "that piece")}</button>`).join("");
+  const swaps = Object.keys(mine).length, info = [swaps && `${count(swaps, "piece")} swapped for today`, plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && `Worn ${worn.length === 1 ? "once" : count(worn.length, "time")}, last ${nice(last)}`].filter(Boolean);
+  const down = depthOf(l.id) > 0;
   return `<div class="photo" data-full="${l.id}"><div class="stack" data-look="${l.id}">${n ? `<div class="pane">${shot(l.photos[at], l.name)}
-  ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}<div class="ins">${swapped}</div></div>` : ""}<div class="pane">${board(l)}</div>${list(l)}</div>
+  ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}</div>` : ""}<div class="pane">${board(l)}</div>${list(l)}</div>
   <button class="round heart" data-fav="${l.id}" aria-pressed="${l.favorite}" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.5A4.7 4.7 0 0 1 12 6.6 4.7 4.7 0 0 1 21 8.5C21 14.5 12 20 12 20Z"/></svg></button>
   <button class="round dots3" data-menu="${l.id}" aria-label="More for this look"><svg viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
   ${n ? `<div class="both" role="group" aria-label="View"><button data-flat="${l.id}|" aria-pressed="${!down}">Selfie</button><button data-flat="${l.id}|1" aria-pressed="${down}">Board</button></div>` : ""}</div>
@@ -281,7 +281,8 @@ Object.assign(taps, {
   fav: async id => { const l = looks.get(id); if (await put({ looks: [{ ...l, favorite: !l.favorite }] })) refresh(id); },
   flip: id => { turned[id] = (turned[id] || 0) + 1; refresh(id); }, full: () => setFull(!full), flat: v => { const [id, i] = v.split("|"); slideTo(document.getElementById("look-" + id)?.querySelector(".stack"), Number(i)); }, menu: menuSheet, ...menu,
   open: lookOpen, swap: v => swapSheet(...v.split("|")),
-  use: v => { const [l, from, to] = v.split("|"), mine = { ...day.swaps[l] }; if (from === to) delete mine[from]; else mine[from] = to; setSwaps({ ...day.swaps, [l]: mine }); refresh(l); lookOpen(l); },
+  use: v => { const [l, from, to] = v.split("|"), mine = { ...day.swaps[l] }; if (from === to) delete mine[from]; else mine[from] = to; const was = day.swaps; setSwaps({ ...was, [l]: mine }); refresh(l); lookOpen(l);
+    toast(mine[from] ? `Just for today: ${pieces.get(to)?.name} instead of ${pieces.get(from)?.name || "a missing piece"}.` : "Back to the original piece.", "Undo", () => { setSwaps(was); refresh(l); }); },
   unswap: id => { const { [id]: _, ...rest } = day.swaps; setSwaps(rest); refresh(id); lookOpen(id); },
   remix: id => { const l = looks.get(id); lookSheet(newLook(l.name + " remix", onNow(l), l), true); },
   wash: async v => { const [id, l, original] = v.split("|"), p = pieces.get(id); if (await put({ pieces: [{ ...p, inWash: !p.inWash }] })) { order.forEach(refresh); swapSheet(l, original); } },
