@@ -105,7 +105,7 @@ function setFull(on) {
 }
 const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const installTip = () => installed() ? "" : /iPhone|iPad/.test(navigator.userAgent)
-  ? "<p><strong>Do this first:</strong> tap Share in Safari, then Add to Home Screen, and open HiiiFASHION from there. Safari can clear closets kept in a browser tab.</p>"
+  ? "<p><strong>Do this first:</strong> in Safari, tap Share (on newer iPhones, tap the three dots first), then Add to Home Screen. If you don't see it, tap More. Then open HiiiFASHION from your Home Screen. Safari can clear closets kept in a browser tab.</p>"
   : "<p><strong>Do this first:</strong> choose Install or Add to Home Screen in your browser's menu, so your closet is kept safely.</p>";
 function drawStart() {
   if (styling) { view.innerHTML = `<div class="start"><h2>${guest?.name ? `${esc(guest.name)}'s` : "Their"} closet has no looks yet.</h2><button class="btn go" data-do="make">Make a look</button></div>`; return; }

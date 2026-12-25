@@ -1,5 +1,5 @@
 // Keeps the app working offline. App files: fresh ones win when there is a connection. Big files that never change are kept after the first download.
-const CACHE = "hiiifashion-v16", BIG = "hiiifashion-big-1";
+const CACHE = "hiiifashion-v17", BIG = "hiiifashion-big-1";
 const FILES = ["./", "index.html", "logo.svg", "style.css", "app.js", "ui.js", "add.js", "plan.js", "board.js", "share.js", "proposals.js", "server.js", "selfie.js", "chat.js", "settings.js", "ai.js", "sync.js", "photos.js", "cutout-worker.js", "mask.js", "commands.js", "closet.js", "storage.js", "vendor/anthropic.js", "manifest.webmanifest", "icons/180.png", "icons/192.png", "icons/512.png"];
 const isBig = url => /\/(models\/[^/]+|vendor\/ort\.(mjs|wasm))$/.test(url.pathname);
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
