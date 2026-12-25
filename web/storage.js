@@ -9,9 +9,11 @@ export const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 const blobs = new Map(), urls = new Map();
 const tabs = "BroadcastChannel" in self ? new BroadcastChannel("hiiifashion") : null;
 
-export async function open(onOtherTab) {
+/** Opens the closet. `onBlocked` runs if an older version in another tab is holding it; this carries on once that tab closes. */
+export async function open(onOtherTab, onBlocked) {
   const r = indexedDB.open("hiiifashion", 2);
   r.onupgradeneeded = () => { for (const k of ALL) if (!r.result.objectStoreNames.contains(k)) k === "photos" ? r.result.createObjectStore(k) : r.result.createObjectStore(k, { keyPath: "id" }); };
+  r.onblocked = onBlocked;
   db = await ask(r);
   db.onversionchange = () => db.close();
   await load();

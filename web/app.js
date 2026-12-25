@@ -228,6 +228,7 @@ addEventListener("resize", () => { const d = $("#deck"), at = here; if (d) { d.s
 let opened = dayKey(Date.now());
 document.addEventListener("visibilitychange", () => { if (document.hidden || opened === dayKey(Date.now())) return; opened = dayKey(Date.now()); setSwaps({}); here = 0; order = []; if (!dlg.open) nav.refresh(); });
 
-try { await store.open(() => { if (!dlg.open) nav.refresh(); }); nav.go("today"); startSync(); }
-catch (e) { view.innerHTML = `<div class="start"><h2>Your closet can't open here.</h2><p>This browser is blocking storage. Try a normal window instead of a private one.</p></div>`; console.error(e); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+const blocked = () => { view.innerHTML = `<div class="start"><h2>Close your other HiiiFashion tabs.</h2><p>An older version is still open. Once it's closed, your closet opens here by itself.</p></div>`; };
+try { await store.open(() => { if (!dlg.open) nav.refresh(); }, blocked); nav.go("today"); startSync(); }
+catch (e) { view.innerHTML = `<div class="start"><h2>Your closet can't open here.</h2><p>This browser is blocking storage. Try a normal window instead of a private one.</p></div>`; console.error(e); }
