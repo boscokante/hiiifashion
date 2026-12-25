@@ -1,4 +1,5 @@
 // Getting photos ready: shrinking, straightening and removing backgrounds.
+import { edges } from "./mask.js";
 
 /** Shrinks and straightens a photo onto white. Redrawing it also drops hidden location data. */
 export async function shrink(file, side = 1400, quality = .85) {
@@ -13,6 +14,14 @@ export async function shrink(file, side = 1400, quality = .85) {
     if (!blob) throw new Error("That photo couldn't be prepared.");
     return blob;
   } finally { URL.revokeObjectURL(url); }
+}
+
+/** Trims the white space around a person, so every selfie shows them at the same size. */
+export async function trim(blob) {
+  const im = await createImageBitmap(blob), c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }); c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0);
+  const box = edges(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height); if (!box) { im.close?.(); return blob; }
+  const [x, y, w, h] = box; c.width = w; c.height = h; g.drawImage(im, -x, -y); im.close?.();
+  return await new Promise(r => c.toBlob(r, "image/jpeg", .93)) || blob;
 }
 
 /** Turns a photo: left, right or upside_down. */

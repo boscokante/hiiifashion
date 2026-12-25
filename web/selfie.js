@@ -1,6 +1,6 @@
 // Makes an AI picture of a person in a look, with their own OpenAI key. Photos go straight to OpenAI and nowhere else.
 import * as store from "./storage.js";
-import { shrink } from "./photos.js";
+import { shrink, trim } from "./photos.js";
 import { pieces, looks, $, dlg, esc, count, recall, toast, sheet, head, pic, onNow } from "./ui.js";
 export const MODEL = "gpt-image-2.6-sunburst";
 const RATE = { image: 8, text: 5, out: 30 }; // Dollars per million tokens, from OpenAI's price list in December 2026.
@@ -35,7 +35,7 @@ export function makeSelfie(l, keep, back) {
     try {
       const person = await shrink(store.photo(face), 1400, .9), sent = []; for (const p of items) sent.push({ name: [p.color, p.name].filter(Boolean).join(" "), blob: await shrink(store.photo(p.photo), 768, .88) });
       const { blob, spent } = await draw(key, person, sent, "medium", run.signal); if (!msg.isConnected) return;
-      const out = $("#g-out"); out.src = URL.createObjectURL(blob); out.hidden = false; b.hidden = true; $("#g-end").hidden = false; $("#g-use").onclick = async e => { e.target.disabled = true; if (await keep(await shrink(blob, 1400, .9))) toast("Added as the first photo of this look."); };
+      const out = $("#g-out"); out.src = URL.createObjectURL(blob); out.hidden = false; b.hidden = true; $("#g-end").hidden = false; $("#g-use").onclick = async e => { e.target.disabled = true; if (await keep(await shrink(await trim(blob), 1400, .92))) toast("Added as the first photo of this look."); };
       clearInterval(tick); msg.textContent = spent ? `Done. OpenAI charged about ${spent < 1 ? `${Math.max(1, Math.round(spent * 100))}¢` : `$${spent.toFixed(2)}`}.` : "Done."; out.scrollIntoView({ block: "nearest" });
     } catch (e) { if (e.name !== "AbortError") msg.textContent = e.message; }
     clearInterval(tick); if (b.isConnected) b.disabled = $("#g-again").disabled = false;

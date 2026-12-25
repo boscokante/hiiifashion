@@ -1,6 +1,6 @@
 import { WEATHER, OCCASIONS, CATEGORIES, available, missing, pickLooks, alternatives, newID, dayKey, dayTime, stats, byWearOrder } from "./closet.js";
 import * as store from "./storage.js";
-import { shrink, cutOut, poster, turn } from "./photos.js";
+import { shrink, cutOut, poster, turn, trim } from "./photos.js";
 import { data, pieces, looks, wears, plans, $, view, dlg, esc, count, nice, money, recall, remember, actions, taps, nav, day, setSwaps, onNow, put, toast, removeWithUndo, shut, sheet, head, options, pic, card, give, shot, styling } from "./ui.js";
 import { addSheet } from "./add.js";
 import { drawPlan, dayPicker, collectSheet } from "./plan.js";
@@ -137,7 +137,7 @@ function selfieSheet(id) {
   dlg.querySelectorAll("[data-new]").forEach(input => input.onchange = async e => {
     const file = e.target.files[0], kind = e.target.dataset.new, key = kind + newID(); if (!file) return;
     $("#p-msg").textContent = "Getting the photo ready";
-    try { const whole = await shrink(file), blob = kind === "l-" && await cutOut(whole).catch(() => null) || whole, now = looks.get(id); if (await put({ photos: [[key, blob]], looks: [{ ...now, photos: [key, ...now.photos] }] })) { turned[id] = 0; refresh(id); if ($("#p-msg")) selfieSheet(id); } }
+    try { const whole = await shrink(file), blob = kind === "l-" ? await trim(await cutOut(whole).catch(() => null) || whole) : whole, now = looks.get(id); if (await put({ photos: [[key, blob]], looks: [{ ...now, photos: [key, ...now.photos] }] })) { turned[id] = 0; refresh(id); if ($("#p-msg")) selfieSheet(id); } }
     catch (x) { if ($("#p-msg")) $("#p-msg").textContent = x.message; }
   });
 }

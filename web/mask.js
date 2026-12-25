@@ -26,3 +26,12 @@ export function toMask(m) {
   }
   return on < N * .01 || on > N * .97 ? null : { alpha, x: x0 / SIZE, y: y0 / SIZE, w: (x1 - x0 + 1) / SIZE, h: (y1 - y0 + 1) / SIZE };
 }
+
+/** The box around what isn't background in a picture on white: [left, top, width, height]. Null when the edges aren't white, or there is nothing to trim. */
+export function edges(px, w, h) {
+  const dark = (x, y) => { const i = (y * w + x) * 4; return Math.min(px[i], px[i + 1], px[i + 2]) < 240; }, rows = new Uint32Array(h), cols = new Uint32Array(w); let rim = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (dark(x, y)) { rows[y]++; cols[x]++; if (!x || !y || x === w - 1 || y === h - 1) rim++; }
+  if (rim > (w + h) * .1) return null;
+  const on = n => n > 3, l = cols.findIndex(on), t = rows.findIndex(on), r = cols.findLastIndex(on), b = rows.findLastIndex(on), W = r - l + 1, H = b - t + 1;
+  return l < 0 || t < 0 || W < w * .1 || H < h * .2 || (W === w && H === h) ? null : [l, t, W, H];
+}
