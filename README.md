@@ -75,4 +75,4 @@ Run `node tools/closet.mjs help` for the full list. Commit and push the closet f
 
 Issues and pull requests are welcome. Never commit personal photos or closet files. `private/` and `*.hiiifashion.json` are ignored for that reason.
 
-The code is under the [MIT license](LICENSE). The license does not cover the HiiiFASHION and HiiiWAV names or logos, including `web/logo.svg`, `web/logo-outline.svg` and the app icons in `web/icons/`. If you publish your own version, use your own name and logo.
+The code is under the [MIT license](LICENSE). The license does not cover the HiiiFASHION and HiiiWAV names or logos, including `web/logo.svg` and the app icons in `web/icons/`. If you publish your own version, use your own name and logo.
