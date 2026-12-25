@@ -2,7 +2,7 @@
 
 Pick a complete outfit from clothes you already own. Free and open source, made in Oakland.
 
-- Swipe through your looks full screen, then open one to see its pieces and swap any of them.
+- Swipe through your looks full screen. Swipe down on a photo to see its pieces laid out, or open a look to swap any of them.
 - Add clothes from photos. Backgrounds come off on your phone, for free.
 - Mark a piece as in the wash and looks that need it step aside.
 - Plan looks on a calendar, make packing lists and capsules, and log what you wore.

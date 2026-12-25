@@ -8,7 +8,7 @@ import { drawChat } from "./chat.js";
 import { drawStats, settingsSheet, startSync } from "./settings.js";
 
 let filter = { favorites: true, weather: "", occasion: "", ...recall("hf-filter", {}) };
-let order = [], waiting = 0, showWaiting = false, here = 0, shelf = "all", search = "", picking = null, turned = {}, full = false;
+let order = [], waiting = 0, showWaiting = false, here = 0, shelf = "all", search = "", picking = null, turned = {}, full = false, low = new Set();
 const WARDROBE = { ...CATEGORIES, wash: "In the wash", retired: "Retired" }, root = $("#app");
 
 // ---------- Looks, one per screen
@@ -20,45 +20,71 @@ function reorder() {
 }
 const filterName = () => [filter.favorites ? "Favorites" : "All looks", WEATHER[filter.weather], OCCASIONS[filter.occasion]].filter(Boolean).join(", ");
 
+/** The pieces laid flat: tops beside bottoms and shoes, with the small things down the side. */
+function board(l) {
+  const kind = id => { const c = pieces.get(id)?.category; return c === "extras" ? "small" : c === "bottoms" || c === "shoes" ? "under" : "over"; };
+  const cols = ["over", "under", "small"].map(k => [k, onNow(l).filter(id => kind(id) === k)]).filter(c => c[1].length);
+  return `<div class="board">${cols.map(([k, ids]) => `<div class="${k}">${ids.map(id => `<div class="${esc(pieces.get(id)?.category || "")}">${pic(pieces.get(id))}</div>`).join("")}</div>`).join("")}</div>`;
+}
 function page(l) {
   const mine = day.swaps[l.id] || {}, n = l.photos.length, at = (turned[l.id] || 0) % (n || 1), gone = missing(l, pieces, mine), last = Math.max(0, ...[...wears.values()].filter(w => w.lookID === l.id).map(w => w.date));
   const info = [plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && "Worn " + nice(last)].filter(Boolean);
-  return `<div class="photo" data-full="${l.id}">${n ? `<img src="${esc(store.photoURL(l.photos[at]))}" alt="${esc(l.name)}">` : `<div class="board n${Math.min(6, onNow(l).length)}">${onNow(l).map(id => pic(pieces.get(id))).join("")}</div>`}
+  const down = low.has(l.id), swapped = Object.entries(mine).slice(0, 2).map(([a, b]) => `<button class="in" data-swap="${l.id}|${a}">${pic(pieces.get(b))}Instead of ${esc(pieces.get(a)?.name || "that piece")}</button>`).join("");
+  return `<div class="photo" data-full="${l.id}">${n ? `<div class="stack" data-look="${l.id}"><div class="pane"><img src="${esc(store.photoURL(l.photos[at]))}" alt="${esc(l.name)}">
+  ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}<div class="ins">${swapped}</div></div><div class="pane">${board(l)}</div></div>` : board(l)}
   <button class="round heart" data-fav="${l.id}" aria-pressed="${l.favorite}" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.5A4.7 4.7 0 0 1 12 6.6 4.7 4.7 0 0 1 21 8.5C21 14.5 12 20 12 20Z"/></svg></button>
-  ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}
-  ${n ? `<div class="ins">${Object.entries(mine).slice(0, 2).map(([a, b]) => `<button class="in" data-swap="${l.id}|${a}">${pic(pieces.get(b))}Instead of ${esc(pieces.get(a)?.name || "that piece")}</button>`).join("")}</div>` : ""}</div>
+  ${n ? `<button class="round more" data-flat="${l.id}" aria-pressed="${down}" aria-label="Show the pieces laid out"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>` : ""}</div>
   <div class="foot"><div class="name"><h2>${esc(l.name)}</h2><p>${esc(info.join(", "))}</p></div><div class="acts"><button class="btn ${gone.length ? "wash" : ""}" data-open="${l.id}">${gone.length ? "Swap needed" : "Pieces"}</button><button class="btn go" data-wear="${l.id}">Wear this</button></div></div>`;
 }
-const refresh = id => { const s = document.getElementById("look-" + id), l = looks.get(id); if (s && l) s.innerHTML = page(l); };
+const refresh = id => { const s = document.getElementById("look-" + id), l = looks.get(id); if (s && l) { s.innerHTML = page(l); level(s); } };
+// Each look with a photo has two panes, one above the other: the photo, then its pieces.
+const stackAt = i => document.getElementById("look-" + order[i])?.querySelector(".stack");
+const level = (el = view) => el.querySelectorAll(".stack").forEach(s => { s.scrollTop = low.has(s.dataset.look) ? s.clientHeight : 0; });
+const slideTo = (s, down) => s?.scrollTo({ top: down ? s.clientHeight : 0, behavior: calm() });
 
 function drawToday() {
   if (!looks.size) return drawStart();
   view.innerHTML = `<button class="filter" data-do="filter">${esc(filterName())}</button>
-  <div id="deck" tabindex="0" aria-label="Looks, swipe sideways">${order.filter(id => looks.has(id)).map(id => `<section class="slide" id="look-${id}">${page(looks.get(id))}</section>`).join("")}
+  <div id="deck" tabindex="0" aria-label="Looks. Swipe sideways for more, or down for the pieces.">${order.filter(id => looks.has(id)).map(id => `<section class="slide" id="look-${id}">${page(looks.get(id))}</section>`).join("")}
   <section class="slide end"><h2>${order.length ? "That's every look that fits." : "No looks fit right now."}</h2>${waiting && !showWaiting ? `<p>${waiting} more ${waiting === 1 ? "needs a piece that isn't" : "need pieces that aren't"} available.</p><button class="btn wash" data-do="waiting">Show ${waiting === 1 ? "it" : "them"}</button>` : ""}${filter.favorites || filter.weather || filter.occasion ? '<button class="btn" data-do="clear">Show all looks</button>' : ""}${order.length > 1 ? '<button class="btn" data-do="first">Back to the first look</button>' : ""}</section></div>`;
   const d = $("#deck"); d.scrollLeft = here * d.clientWidth;
-  const on = (type, f) => d.addEventListener(type, f, { passive: true }), lift = () => { touching = false; settle(); };
+  level();
+  const on = (type, f) => d.addEventListener(type, f, { passive: true, capture: true }), lift = () => { touching = false; settle(); };
   touching = false;
-  on("scroll", () => { if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); settle(); });
-  on("touchstart", () => { touching = true; }); on("touchend", lift); on("scrollend", lift);
+  on("scroll", e => {
+    const s = e.target;
+    if (s !== d) { if (s.clientHeight && s.dataset.look) { const down = s.scrollTop > s.clientHeight / 2; low[down ? "add" : "delete"](s.dataset.look); s.parentNode.querySelector(".more")?.setAttribute("aria-pressed", down); } return settle(); }
+    if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); settle();
+  });
+  // Any clear swipe up or down finishes, however short. Pulling the photo down shows the pieces too.
+  let from = null;
+  on("touchstart", e => { touching = true; const s = e.target.closest(".stack"), t = e.touches[0]; from = s && e.touches.length === 1 && !between(d) ? { s, x: t.clientX, y: t.clientY, down: low.has(s.dataset.look) } : null; });
+  on("touchend", e => {
+    const f = from, t = e.changedTouches[0], y = f ? t.clientY - f.y : 0; from = null; lift();
+    if (f && Math.abs(y) > 40 && Math.abs(y) > 1.5 * Math.abs(t.clientX - f.x)) slideTo(f.s, !f.down || y < 0);
+  });
+  on("scrollend", lift);
   // Chrome sends touchcancel when a scroll starts, with the finger still down. It also has scrollend, which says when it's over.
   on("touchcancel", () => { if (!("onscrollend" in window)) lift(); });
 }
 // A swipe always ends on a whole look, even when a tap or a redraw interrupts the browser's own snapping.
 let touching = false, settling = 0, stale = false;
-const between = d => Math.abs(d.scrollLeft - here * d.clientWidth) > 1;
+const halfway = s => !!s && Math.abs(s.scrollTop - (low.has(s.dataset.look) ? s.clientHeight : 0)) > 1;
+const between = d => Math.abs(d.scrollLeft - here * d.clientWidth) > 1 || halfway(stackAt(here));
 function settle() {
   clearTimeout(settling);
   settling = setTimeout(() => {
     const d = $("#deck"); if (!d?.clientWidth || touching) return;
-    if (between(d)) d.scrollTo({ left: here * d.clientWidth, behavior: calm() }); else if (stale) nav.refresh();
+    const s = stackAt(here);
+    if (Math.abs(d.scrollLeft - here * d.clientWidth) > 1) d.scrollTo({ left: here * d.clientWidth, behavior: calm() });
+    else if (halfway(s)) slideTo(s, low.has(s.dataset.look)); else if (stale) nav.refresh();
   }, 150);
 }
 const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth";
 function setFull(on) {
   const at = here; full = on; root.classList.toggle("full", on);
-  const d = $("#deck"); if (d) { d.scrollLeft = at * d.clientWidth; here = at; }
-  if (on && !recall("hf-full-tip", false)) { toast("Swipe for more looks. Tap to bring the buttons back."); remember("hf-full-tip", true); }
+  const d = $("#deck"); if (d) { d.scrollLeft = at * d.clientWidth; here = at; level(); }
+  if (on && !recall("hf-full-tip", false)) { toast("Swipe sideways for more looks, or down for the pieces. Tap to bring the buttons back."); remember("hf-full-tip", true); }
 }
 const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const installTip = () => installed() ? "" : /iPhone|iPad/.test(navigator.userAgent)
@@ -204,10 +230,10 @@ Object.assign(actions, {
   },
 });
 Object.assign(taps, {
-  go: name => { showWaiting = false; if (name === "today" && nav.tab === "today" && looks.size) { here = 0; order = []; } nav.go(name); }, do: name => actions[name](),
+  go: name => { showWaiting = false; if (name === "today" && nav.tab === "today" && looks.size) { here = 0; order = []; low.clear(); } nav.go(name); }, do: name => actions[name](),
   filter: (key, b) => { const v = b.dataset.value; setFilter({ ...filter, [key]: key === "favorites" ? !!v : filter[key] === v ? "" : v }); here = 0; showWaiting = false; reorder(); draw(); filterSheet(); },
   fav: async id => { const l = looks.get(id); if (await put({ looks: [{ ...l, favorite: !l.favorite }] })) refresh(id); },
-  flip: id => { turned[id] = (turned[id] || 0) + 1; refresh(id); }, full: () => setFull(!full),
+  flip: id => { turned[id] = (turned[id] || 0) + 1; refresh(id); }, full: () => setFull(!full), flat: id => slideTo(document.getElementById("look-" + id)?.querySelector(".stack"), !low.has(id)),
   open: lookOpen, swap: v => swapSheet(...v.split("|")),
   use: v => { const [l, from, to] = v.split("|"), mine = { ...day.swaps[l] }; if (from === to) delete mine[from]; else mine[from] = to; setSwaps({ ...day.swaps, [l]: mine }); refresh(l); lookOpen(l); },
   unswap: id => { const { [id]: _, ...rest } = day.swaps; setSwaps(rest); refresh(id); lookOpen(id); },
@@ -242,9 +268,11 @@ document.addEventListener("change", async e => {
 document.addEventListener("keydown", e => {
   const d = $("#deck"), step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!d || dlg.open || e.target.matches("input,select,textarea")) return;
-  if (step) { e.preventDefault(); d.scrollTo({ left: (here + step) * d.clientWidth }); } else if (e.key === "Escape" && full) setFull(false);
+  if (step) { e.preventDefault(); d.scrollTo({ left: (here + step) * d.clientWidth }); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); slideTo(stackAt(here), e.key === "ArrowDown"); }
+  else if (e.key === "Escape" && full) setFull(false);
 });
-addEventListener("resize", () => { const d = $("#deck"), at = here; if (d) { d.scrollLeft = at * d.clientWidth; here = at; } });
+addEventListener("resize", () => { const d = $("#deck"), at = here; if (d) { d.scrollLeft = at * d.clientWidth; here = at; level(); } });
 // A phone can keep the app open for days: start fresh when a new day begins.
 let opened = dayKey(Date.now());
 document.addEventListener("visibilitychange", () => { if (document.hidden || opened === dayKey(Date.now())) return; opened = dayKey(Date.now()); setSwaps({}); here = 0; order = []; if (!dlg.open) nav.refresh(); });
