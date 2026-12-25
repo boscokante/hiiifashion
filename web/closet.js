@@ -3,7 +3,10 @@ export const KINDS = ["pieces", "looks", "wears", "plans", "lists", "gone"];
 export const CATEGORIES = { tops: "Tops", layers: "Layers", bottoms: "Bottoms", shoes: "Shoes", extras: "Extras" };
 export const WEATHER = { warm: "Warm", mild: "Mild", cold: "Cold" };
 export const OCCASIONS = { casual: "Casual", dressedUp: "Dressed up" };
-export const LISTS = { packing: "Packing list", capsule: "Capsule", wishlist: "Wish list" };
+export const LISTS = { packing: "Trip", capsule: "Collection", wishlist: "Wish list" };
+/** Bags for a trip and roughly how many liters each one holds. */
+export const BAGS = { personal: ["Backpack", 20], carryon: ["Carry-on", 40], both: ["Carry-on and backpack", 60], checked: ["Checked bag", 90] };
+const LITERS = { tops: 1.5, layers: 5, bottoms: 2.5, shoes: 6, extras: .5 };
 export const WEAR_ORDER = ["extras", "layers", "tops", "bottoms", "shoes"];
 const DAY = 86400000;
 
@@ -37,6 +40,45 @@ export function alternatives({ looks, pieces }, look, original, swaps = {}) {
     .map(p => [p, score(p.id)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
 
+// ---------- Boards: each look's pieces as a collage. x and y are the middle of an item and w its width, in thousandths of a 3 by 4 board. Later items are in front.
+/** Lays pieces out: tops beside bottoms and shoes, small things down the side. Takes [{ id, category, ratio }], where ratio is height over width. */
+export function autoBoard(all) {
+  const side = c => c === "bottoms" || c === "shoes" ? 1 : c === "extras" ? 2 : 0, wide = [3, 3, 1.5], tall = { bottoms: [5, .72], shoes: [2, .28], extras: [1, .24] };
+  const cols = [0, 1, 2].map(i => all.filter(p => side(p.category) === i)), used = wide.reduce((n, w, i) => n + (cols[i].length ? w : 0), 0), out = [];
+  let left = 0;
+  cols.forEach((col, i) => {
+    if (!col.length) return;
+    const cw = wide[i] / used, sum = col.reduce((n, p) => n + (tall[p.category] || [3])[0], 0), high = col.map(p => { const [k, most] = tall[p.category] || [3, .52]; return Math.min(most, k / sum); });
+    let top = (1 - high.reduce((a, b) => a + b, 0)) / 2;
+    col.forEach((p, j) => { out.push({ id: p.id, x: Math.round((left + cw / 2) * 1000), y: Math.round((top + high[j] / 2) * 1000), w: Math.round(Math.min(cw * .96, high[j] * .96 * 4 / 3 / (p.ratio || 1)) * 1000), r: 0 }); top += high[j]; });
+    left += cw;
+  });
+  return out;
+}
+/** Moves one item in front of or behind the next item it touches. `touches(a, b)` says whether two items overlap. */
+export function restack(items, at, by, touches = () => true) {
+  let to = at + by;
+  while (items[to] && !touches(items[at], items[to])) to += by;
+  if (!items[to]) to = by > 0 ? items.length - 1 : 0;
+  const next = [...items]; next.splice(to, 0, next.splice(at, 1)[0]);
+  return next;
+}
+
+// ---------- Trips
+/** Every piece on a list, including the pieces of its looks, minus what stays home. */
+export const inside = (l, { pieces, looks }) => [...new Set([...l.pieces, ...l.looks.flatMap(id => looks.get(id)?.pieces || [])])].filter(id => pieces.has(id) && !l.skip?.includes(id));
+/** A rough guess at the space a trip needs, and what could stay home. One layer, one bottom and one pair of shoes are worn on the way. */
+export function packing(l, data) {
+  const all = inside(l, data).map(id => data.pieces.get(id)), size = p => LITERS[p.category], uses = id => l.looks.filter(x => data.looks.get(x)?.pieces.includes(id));
+  const worn = ["layers", "bottoms", "shoes"].map(c => all.find(p => p.category === c)).filter(Boolean), liters = Math.round(all.filter(p => !worn.includes(p)).reduce((n, p) => n + size(p), 0));
+  const ideas = all.filter(p => ["layers", "bottoms", "shoes"].includes(p.category) && !l.pieces.includes(p.id) && uses(p.id).length === 1).map(p => {
+    const look = data.looks.get(uses(p.id)[0]), instead = all.filter(q => q !== p && q.category === p.category && !look.pieces.includes(q.id)).sort((a, b) => uses(b.id).length - uses(a.id).length)[0];
+    return instead && { piece: p.id, look: look.id, instead: instead.id, saves: size(p) };
+  }).filter(Boolean).sort((a, b) => b.saves - a.saves || uses(b.instead).length - uses(a.instead).length);
+  const room = BAGS[l.bag || "carryon"][1];
+  return { liters, room, fits: liters <= room, worn: worn.map(p => p.id), ideas, smallest: Object.keys(BAGS).find(k => BAGS[k][1] >= liters) || "" };
+}
+
 /** Wears, last worn and cost per wear for every piece, plus totals. */
 export function stats({ pieces, wears }, now = Date.now()) {
   const rows = new Map([...pieces.values()].map(p => [p.id, { piece: p, wears: 0, last: 0 }]));
@@ -64,14 +106,16 @@ const ID = /^[\w.-]{1,80}$/, PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-
 export const isID = v => typeof v === "string" && ID.test(v) && !/^\.+$/.test(v);
 const str = (v, n = 80) => typeof v === "string" ? v.trim().slice(0, n) : "", num = v => Number.isFinite(v) ? v : 0, day = v => isDay(v) ? v : "";
 const ids = v => [...new Set((Array.isArray(v) ? v : []).filter(isID))], texts = (v, n) => [...new Set((Array.isArray(v) ? v : []).map(x => str(x, n)).filter(Boolean))].slice(0, 30);
+const within = (v, a, b) => Math.round(Math.min(b, Math.max(a, num(v))));
+const board = v => { const seen = new Set(); return (Array.isArray(v) ? v : []).filter(i => i && isID(i.id) && !seen.has(i.id) && seen.add(i.id)).slice(0, 60).map(i => ({ id: i.id, ...(i.photo && { photo: true }), x: within(i.x, 0, 1000), y: within(i.y, 0, 1000), w: within(i.w, 50, 2000), r: within(i.r, -180, 180) })); };
 const pick = (all, v, or) => Object.hasOwn(all, v) ? v : or;
 export const isLink = v => { try { return ["http:", "https:"].includes(new URL(v).protocol); } catch { return false; } };
 const shape = {
   pieces: p => ({ name: str(p.name) || "Unnamed piece", category: pick(CATEGORIES, p.category, "extras"), photo: isID(p.photo) ? p.photo : "", inWash: !!p.inWash, retired: !!p.retired, brand: str(p.brand), color: str(p.color), size: str(p.size, 40), price: Math.max(0, num(p.price)), bought: day(p.bought), link: isLink(p.link) ? str(p.link, 1000) : "", tags: texts(p.tags, 40), notes: str(p.notes, 1000), added: num(p.added) }),
-  looks: l => ({ name: str(l.name) || "Unnamed look", photos: ids(l.photos), pieces: ids(l.pieces), weather: pick(WEATHER, l.weather, "mild"), occasion: pick(OCCASIONS, l.occasion, "casual"), favorite: !!l.favorite, lovedBy: texts(l.lovedBy, 40), added: num(l.added) }),
+  looks: l => ({ name: str(l.name) || "Unnamed look", photos: ids(l.photos), pieces: ids(l.pieces), weather: pick(WEATHER, l.weather, "mild"), occasion: pick(OCCASIONS, l.occasion, "casual"), favorite: !!l.favorite, lovedBy: texts(l.lovedBy, 40), added: num(l.added), ...(l.board?.length && { board: board(l.board) }) }),
   wears: w => Number.isFinite(w.date) && { date: w.date, lookID: isID(w.lookID) ? w.lookID : "", name: str(w.name), pieces: ids(w.pieces), verdict: ["again", "change"].includes(w.verdict) ? w.verdict : "", note: str(w.note, 500) },
   plans: p => isDay(p.id) && isID(p.lookID) && { lookID: p.lookID, note: str(p.note, 500) },
-  lists: l => ({ name: str(l.name) || "Unnamed list", kind: pick(LISTS, l.kind, "packing"), start: day(l.start), end: day(l.end), pieces: ids(l.pieces), looks: ids(l.looks), packed: ids(l.packed), items: texts(l.items, 120), notes: str(l.notes, 1000), added: num(l.added) }),
+  lists: l => ({ name: str(l.name) || "Unnamed list", kind: pick(LISTS, l.kind, "packing"), start: day(l.start), end: day(l.end), pieces: ids(l.pieces), looks: ids(l.looks), packed: ids(l.packed), items: texts(l.items, 120), notes: str(l.notes, 1000), added: num(l.added), ...(Object.hasOwn(BAGS, l.bag) && { bag: l.bag }), ...(l.skip?.length && { skip: ids(l.skip) }) }),
   gone: () => ({}),
 };
 /** Keeps only what the app understands. Returns null when a record can't be used. */
@@ -94,7 +138,7 @@ export function merge(a, b) {
   }
   return { ...out, gone: [...gone.values()] };
 }
-export const usedPhotos = d => new Set([...d.pieces.map(p => p.photo), ...d.looks.flatMap(l => l.photos)].filter(Boolean));
+export const usedPhotos = d => new Set([...d.pieces.map(p => p.photo), ...d.looks.flatMap(l => [...l.photos, ...(l.board || []).filter(i => i.photo).map(i => i.id)])].filter(Boolean));
 
 export function fromBase64(body) {
   const raw = atob(body), bytes = new Uint8Array(raw.length);

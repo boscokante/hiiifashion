@@ -1,5 +1,5 @@
 // Everything the AI can do to a closet. The chat in the app and tools/closet.mjs both run these.
-import { CATEGORIES, WEATHER, OCCASIONS, LISTS, KINDS, clean, newID, dayKey, dayTime, isDay, isLink, wearing, missing, byWearOrder, stats } from "./closet.js";
+import { CATEGORIES, WEATHER, OCCASIONS, LISTS, BAGS, KINDS, clean, newID, dayKey, dayTime, isDay, isLink, wearing, missing, byWearOrder, stats } from "./closet.js";
 
 const text = d => ({ type: "string", description: d }), list = d => ({ type: "array", items: { type: "string" }, description: d }), bool = d => ({ type: "boolean", description: d }), one = (all, d) => ({ type: "string", enum: Object.keys(all), description: d });
 const tool = (name, description, properties = {}, required = []) => ({ name, description, input_schema: { type: "object", properties, required, additionalProperties: false } });
@@ -20,8 +20,8 @@ export const TOOLS = [
   tool("swap_piece", "Swap one piece of a look for today only. The saved look stays as it is.", { look: text("Look id"), from: text("Id of the piece in the saved look"), to: text("Id of the piece to wear instead. Use the same id as from to undo.") }, ["look", "from", "to"]),
   tool("log_wear", "Record that a look was worn. Only when the person says they wore it or are wearing it.", { look: text("Look id"), date: text("YYYY-MM-DD. Leave out for today."), note: text("Note"), verdict: { type: "string", enum: ["again", "change"], description: "again to wear it again, change to change something" } }, ["look"]),
   tool("plan_look", "Put a look on the calendar for a day. One look per day. Leave out look to clear the day.", { date: text("YYYY-MM-DD"), look: text("Look id"), note: text("What the day is for") }, ["date"]),
-  tool("save_list", "Make a packing list, capsule or wish list, or change one when id is given. When changing, send only the fields that change.", {
-    id: text("List id. Leave out for a new list."), name: text("Name"), kind: one(LISTS, "Kind of list"), start: text("First day of a trip, YYYY-MM-DD"), end: text("Last day of a trip, YYYY-MM-DD"), pieces: list("Piece ids"), looks: list("Look ids. Their pieces are packed too."), items: list("Things that aren't in the closet, such as a toothbrush, or things to buy"), notes: text("Notes"),
+  tool("save_list", "Make a trip to pack for (kind packing), a collection of looks (kind capsule) or a wish list, or change one when id is given. When changing, send only the fields that change.", {
+    id: text("List id. Leave out for a new list."), name: text("Name"), kind: one(LISTS, "Kind of list"), start: text("First day of a trip, YYYY-MM-DD"), end: text("Last day of a trip, YYYY-MM-DD"), pieces: list("Piece ids"), looks: list("Look ids. Their pieces are packed too."), items: list("Things that aren't in the closet, such as a toothbrush, or things to buy"), notes: text("Notes"), bag: one(BAGS, "Luggage for a trip. both means a carry-on and a backpack."), skip: list("Ids of pieces from the trip's looks that stay home to save space"),
   }),
   tool("delete_list", "Delete a list.", { id: text("List id") }, ["id"]),
   tool("show", "Show looks and pieces with their photos under your reply. Use it whenever you suggest something to wear.", { looks: list("Look ids"), pieces: list("Piece ids") }),
@@ -37,7 +37,7 @@ export function describe(data, swaps = {}, now = Date.now()) {
   return [
     part("PIECES: id | name | category | details | status | wears", [...rows.values()].map(piece)), part("LOOKS", [...data.looks.values()].map(look)),
     part("PLANNED", [...data.plans.values()].filter(p => p.id >= today).sort((a, b) => a.id < b.id ? -1 : 1).map(p => `${p.id} | ${p.lookID} | ${plain(p.note)}`)),
-    part("LISTS", [...data.lists.values()].map(l => [l.id, plain(l.name), l.kind, l.start && `${l.start} to ${l.end || l.start}`, `pieces: ${l.pieces.join(", ")}`, `looks: ${l.looks.join(", ")}`, l.items.length && `other: ${plain(l.items.join(", "))}`].filter(Boolean).join(" | "))),
+    part("LISTS", [...data.lists.values()].map(l => [l.id, plain(l.name), l.kind, l.start && `${l.start} to ${l.end || l.start}`, `pieces: ${l.pieces.join(", ")}`, `looks: ${l.looks.join(", ")}`, l.items.length && `other: ${plain(l.items.join(", "))}`, l.bag && `bag: ${l.bag}`, l.skip?.length && `staying home: ${l.skip.join(", ")}`].filter(Boolean).join(" | "))),
     part("RECENT WEARS", [...data.wears.values()].sort((a, b) => b.date - a.date).slice(0, 20).map(w => [dayKey(w.date), w.lookID, plain(w.name), w.verdict, plain(w.note)].filter(Boolean).join(" | "))),
   ].join("\n\n");
 }
@@ -117,7 +117,7 @@ export function run(name, input, { data, swaps = {}, photos = {}, now = Date.now
     case "save_list": {
       if ("name" in input && !input.name.trim()) throw new Error("name can't be empty.");
       if (!id && !input.name) throw new Error("A new list needs a name.");
-      check("pieces", input.pieces); check("looks", input.looks); day(input.start, "start"); day(input.end, "end");
+      check("pieces", input.pieces); check("pieces", input.skip); check("looks", input.looks); day(input.start, "start"); day(input.end, "end");
       const l = { ...(id ? get("lists", id) : { id: newID(), added: now, kind: "packing" }), ...rest };
       return put("lists", l, `Saved ${l.name}. Its id is ${l.id}.`);
     }

@@ -5,7 +5,9 @@ Pick a complete outfit from clothes you already own. Free and open source, made 
 - Swipe through your looks full screen. Swipe down on a photo to see its pieces laid out, or open a look to swap any of them.
 - Add clothes from photos. Backgrounds come off on your phone, for free.
 - Mark a piece as in the wash and looks that need it step aside.
-- Plan looks on a calendar, make packing lists and capsules, and log what you wore.
+- Arrange a look's pieces as a collage. Move, resize, turn and layer them, and add a photo of you.
+- Plan looks on a calendar, group them into trips and collections, and log what you wore.
+- For a trip, see if your clothes should fit your bag and what you could leave home.
 - See cost per wear, what you wear most and what you haven't touched lately. Save it all as a spreadsheet.
 - Ask Claude for an outfit, or tell it what to add or change. Every change has an Undo.
 
@@ -37,6 +39,7 @@ Then open http://127.0.0.1:8765. To host your own copy, put the `web` folder on 
 | `web/closet.js` | Rules for looks, swaps and stats, checks on outside data, and merging |
 | `web/commands.js` | Every change the AI can make, shared by the chat and the command line |
 | `web/app.js`, `add.js`, `plan.js`, `chat.js`, `settings.js` | Screens. `ui.js` has what they share |
+| `web/board.js` | The collage editor and the cutouts it uses |
 | `web/ai.js` | Talks to Claude |
 | `web/cutout-worker.js`, `mask.js` | Background removal on the device |
 | `web/storage.js`, `sync.js`, `sw.js` | Saving, syncing and working offline |

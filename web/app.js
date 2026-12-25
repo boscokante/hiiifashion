@@ -1,9 +1,10 @@
-import { WEATHER, OCCASIONS, CATEGORIES, available, missing, pickLooks, alternatives, newID, dayKey, stats, byWearOrder } from "./closet.js";
+import { WEATHER, OCCASIONS, CATEGORIES, available, missing, pickLooks, alternatives, newID, dayKey, dayTime, stats, byWearOrder } from "./closet.js";
 import * as store from "./storage.js";
 import { shrink, cutOut, poster, turn } from "./photos.js";
 import { data, pieces, looks, wears, plans, $, view, dlg, esc, count, nice, money, recall, remember, actions, taps, nav, day, setSwaps, onNow, put, toast, removeWithUndo, shut, sheet, head, options, pic, card, give } from "./ui.js";
 import { addSheet } from "./add.js";
-import { drawPlan, dayPicker } from "./plan.js";
+import { drawPlan, dayPicker, collectSheet } from "./plan.js";
+import { editBoard, boardPhoto, watch } from "./board.js";
 import { drawChat } from "./chat.js";
 import { drawStats, settingsSheet, startSync } from "./settings.js";
 
@@ -22,21 +23,23 @@ const filterName = () => [filter.favorites ? "Favorites" : "All looks", WEATHER[
 
 /** The pieces laid flat: tops beside bottoms and shoes, with the small things down the side. */
 function board(l) {
+  if (l.board) return `<div class="board free"><div class="collage" data-board="${l.id}"></div></div>`;
   const kind = id => { const c = pieces.get(id)?.category; return c === "extras" ? "small" : c === "bottoms" || c === "shoes" ? "under" : "over"; };
   const cols = ["over", "under", "small"].map(k => [k, onNow(l).filter(id => kind(id) === k)]).filter(c => c[1].length);
   return `<div class="board">${cols.map(([k, ids]) => `<div class="${k}">${ids.map(id => `<div class="${esc(pieces.get(id)?.category || "")}">${pic(pieces.get(id))}</div>`).join("")}</div>`).join("")}</div>`;
 }
 function page(l) {
-  const mine = day.swaps[l.id] || {}, n = l.photos.length, at = (turned[l.id] || 0) % (n || 1), gone = missing(l, pieces, mine), last = Math.max(0, ...[...wears.values()].filter(w => w.lookID === l.id).map(w => w.date));
-  const info = [plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && "Worn " + nice(last)].filter(Boolean);
+  const mine = day.swaps[l.id] || {}, n = l.photos.length, at = (turned[l.id] || 0) % (n || 1), gone = missing(l, pieces, mine), worn = [...wears.values()].filter(w => w.lookID === l.id).map(w => w.date), last = Math.max(0, ...worn);
+  const info = [plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && `Worn ${worn.length === 1 ? "once" : count(worn.length, "time")}, last ${nice(last)}`].filter(Boolean);
   const down = low.has(l.id), swapped = Object.entries(mine).slice(0, 2).map(([a, b]) => `<button class="in" data-swap="${l.id}|${a}">${pic(pieces.get(b))}Instead of ${esc(pieces.get(a)?.name || "that piece")}</button>`).join("");
   return `<div class="photo" data-full="${l.id}">${n ? `<div class="stack" data-look="${l.id}"><div class="pane"><img src="${esc(store.photoURL(l.photos[at]))}" alt="${esc(l.name)}">
   ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}<div class="ins">${swapped}</div></div><div class="pane">${board(l)}</div></div>` : board(l)}
   <button class="round heart" data-fav="${l.id}" aria-pressed="${l.favorite}" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.5A4.7 4.7 0 0 1 12 6.6 4.7 4.7 0 0 1 21 8.5C21 14.5 12 20 12 20Z"/></svg></button>
-  ${n ? `<button class="round more" data-flat="${l.id}" aria-pressed="${down}" aria-label="Show the pieces laid out"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>` : ""}</div>
+  <button class="round dots3" data-menu="${l.id}" aria-label="More for this look"><svg viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
+  ${n ? `<div class="both" role="group" aria-label="View"><button data-flat="${l.id}|" aria-pressed="${!down}">Selfie</button><button data-flat="${l.id}|1" aria-pressed="${down}">Board</button></div>` : ""}</div>
   <div class="foot"><div class="name"><h2>${esc(l.name)}</h2><p>${esc(info.join(", "))}</p></div><div class="acts"><button class="btn ${gone.length ? "wash" : ""}" data-open="${l.id}">${gone.length ? "Swap needed" : "Pieces"}</button><button class="btn go" data-wear="${l.id}">Wear this</button></div></div>`;
 }
-const refresh = id => { const s = document.getElementById("look-" + id), l = looks.get(id); if (s && l) { s.innerHTML = page(l); level(s); } };
+const refresh = id => { const s = document.getElementById("look-" + id), l = looks.get(id); if (s && l) { s.innerHTML = page(l); level(s); watch(s); } };
 // Each look with a photo has two panes, one above the other: the photo, then its pieces.
 const stackAt = i => document.getElementById("look-" + order[i])?.querySelector(".stack");
 const level = (el = view) => el.querySelectorAll(".stack").forEach(s => { s.scrollTop = low.has(s.dataset.look) ? s.clientHeight : 0; });
@@ -48,12 +51,12 @@ function drawToday() {
   <div id="deck" tabindex="0" aria-label="Looks. Swipe sideways for more, or down for the pieces.">${order.filter(id => looks.has(id)).map(id => `<section class="slide" id="look-${id}">${page(looks.get(id))}</section>`).join("")}
   <section class="slide end"><h2>${order.length ? "That's every look that fits." : "No looks fit right now."}</h2>${waiting && !showWaiting ? `<p>${waiting} more ${waiting === 1 ? "needs a piece that isn't" : "need pieces that aren't"} available.</p><button class="btn wash" data-do="waiting">Show ${waiting === 1 ? "it" : "them"}</button>` : ""}${filter.favorites || filter.weather || filter.occasion ? '<button class="btn" data-do="clear">Show all looks</button>' : ""}${order.length > 1 ? '<button class="btn" data-do="first">Back to the first look</button>' : ""}</section></div>`;
   const d = $("#deck"); d.scrollLeft = here * d.clientWidth;
-  level();
+  level(); watch(d);
   const on = (type, f) => d.addEventListener(type, f, { passive: true, capture: true }), lift = () => { touching = false; settle(); };
   touching = false;
   on("scroll", e => {
     const s = e.target;
-    if (s !== d) { if (s.clientHeight && s.dataset.look) { const down = s.scrollTop > s.clientHeight / 2; low[down ? "add" : "delete"](s.dataset.look); s.parentNode.querySelector(".more")?.setAttribute("aria-pressed", down); } return settle(); }
+    if (s !== d) { if (s.clientHeight && s.dataset.look) { const down = s.scrollTop > s.clientHeight / 2; low[down ? "add" : "delete"](s.dataset.look); s.parentNode.querySelectorAll(".both button").forEach((b, i) => b.setAttribute("aria-pressed", !!i === down)); } return settle(); }
     if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); settle();
   });
   // Any clear swipe up or down finishes, however short. Pulling the photo down shows the pieces too.
@@ -109,6 +112,33 @@ function lookOpen(id) {
   <div class="grid big">${l.pieces.map((p, i) => card(pieces.get(on[i]) || { name: "Missing piece", retired: true }, `swap="${id}|${p}"`)).join("")}</div>
   <div class="bar">${Object.keys(mine).length ? `<button class="btn" data-unswap="${id}">Undo swaps</button><button class="btn dark" data-remix="${id}">Save as a new look</button>` : ""}<button class="btn" data-planlook="${id}">Plan it</button><button class="btn" data-share="${id}">Share</button><button class="btn" data-edit="${id}">Edit look</button></div>`);
 }
+const showBoard = id => { if (looks.get(id)?.photos.length) low.add(id); refresh(id); };
+function menuSheet(id) {
+  const l = looks.get(id), worn = [...wears.values()].filter(w => w.lookID === id).length, row = (key, label, note = "") => `<button class="row" data-${key}="${id}"><strong>${label}</strong><span>${esc(note)}</span></button>`;
+  sheet(`${head(l.name)}<div>${row("editboard", "Edit board", "Move, resize and layer")}${row("selfies", "Selfies", l.photos.length || "Add one")}${row("edit", "Edit details", `${WEATHER[l.weather]}, ${OCCASIONS[l.occasion].toLowerCase()}`)}${row("history", "Wear history", worn ? count(worn, "time") : "Not worn yet")}${row("planlook", "Plan a day", [...plans.values()].filter(p => p.lookID === id && p.id >= dayKey(Date.now())).map(p => p.id).sort().slice(0, 1).map(k => nice(dayTime(k)))[0] || "")}${row("collect", "Add to a trip or collection")}${row("double", "Make a copy")}${row("share", "Share")}${row("droplook", "Delete look")}</div>`);
+}
+function selfieSheet(id) {
+  const l = looks.get(id);
+  sheet(`${head("Selfies", l.photos.length ? "The first one shows on the look." : "Add a photo of you in this look.")}${l.photos.map((x, i) => `<div class="selfie"><img src="${esc(store.photoURL(x))}" alt="Photo ${i + 1} of ${esc(l.name)}"><div>${i ? `<button class="btn" data-first="${id}|${x}">Show first</button>` : "<strong>Shows first</strong>"}<button class="btn" data-unphoto="${id}|${x}">Remove</button></div></div>`).join("")}<label class="btn go pick">Add a selfie<input type="file" id="p-file" accept="image/*"></label><p id="p-msg" role="status"></p>`);
+  $("#p-file").onchange = async e => {
+    const file = e.target.files[0], key = "l-" + newID(); if (!file) return;
+    $("#p-msg").textContent = "Getting the photo ready";
+    try { const whole = await shrink(file), blob = await cutOut(whole).catch(() => null) || whole, now = looks.get(id); if (await put({ photos: [[key, blob]], looks: [{ ...now, photos: [key, ...now.photos] }] })) { turned[id] = 0; refresh(id); if ($("#p-file")) selfieSheet(id); } }
+    catch (x) { if ($("#p-msg")) $("#p-msg").textContent = x.message; }
+  };
+}
+const photosTo = async (id, change) => { const l = looks.get(id); if (await put({ looks: [{ ...l, photos: change(l.photos) }] })) { turned[id] = 0; refresh(id); selfieSheet(id); } };
+const menu = {
+  editboard: id => { shut(); editBoard(id, showBoard); }, selfies: selfieSheet, collect: id => collectSheet(id),
+  first: v => { const [id, x] = v.split("|"); photosTo(id, all => [x, ...all.filter(y => y !== x)]); },
+  unphoto: async v => { const [id, x] = v.split("|"), was = looks.get(id); await photosTo(id, all => all.filter(y => y !== x)); toast("Selfie removed.", "Undo", async () => { if (await put({ looks: [was] })) { refresh(id); if (dlg.open) selfieSheet(id); } }); },
+  history: id => {
+    const l = looks.get(id), all = [...wears.values()].filter(w => w.lookID === id).sort((a, b) => b.date - a.date);
+    sheet(`${head("Wear history", `${l.name}. ${all.length ? `Worn ${all.length === 1 ? "once" : count(all.length, "time")}.` : "Not worn yet."}`)}${all.map(w => `<div class="row"><span><strong>${esc(nice(w.date))}</strong>${w.note ? `<br>${esc(w.note)}` : ""}</span><span>${{ again: "Wear again", change: "Change something" }[w.verdict] || ""}</span></div>`).join("")}<button class="btn go" data-wear="${id}">Wear this today</button><button class="btn" data-menu="${id}">Back</button>`);
+  },
+  double: async id => { const l = looks.get(id), next = { ...l, id: newID(), name: (l.name + " copy").slice(0, 80), lovedBy: [], added: Date.now() }; if (await put({ looks: [next] })) { shut(); nav.go("today", next.id); toast("Copied. This is the new one."); } },
+  droplook: id => removeWithUndo("looks", looks.get(id), "Look deleted.", () => { shut(); nav.refresh(); }),
+};
 function swapSheet(lookID, original) {
   const l = looks.get(lookID), mine = day.swaps[lookID] || {}, id = mine[original] || original, p = pieces.get(id), alts = alternatives(data, l, original, mine);
   sheet(`${head(p?.name || "Missing piece", available(p) ? "Tap a piece to wear it instead." : "Not available. Pick another.", p || {})}
@@ -233,19 +263,19 @@ Object.assign(taps, {
   go: name => { showWaiting = false; if (name === "today" && nav.tab === "today" && looks.size) { here = 0; order = []; low.clear(); } nav.go(name); }, do: name => actions[name](),
   filter: (key, b) => { const v = b.dataset.value; setFilter({ ...filter, [key]: key === "favorites" ? !!v : filter[key] === v ? "" : v }); here = 0; showWaiting = false; reorder(); draw(); filterSheet(); },
   fav: async id => { const l = looks.get(id); if (await put({ looks: [{ ...l, favorite: !l.favorite }] })) refresh(id); },
-  flip: id => { turned[id] = (turned[id] || 0) + 1; refresh(id); }, full: () => setFull(!full), flat: id => slideTo(document.getElementById("look-" + id)?.querySelector(".stack"), !low.has(id)),
+  flip: id => { turned[id] = (turned[id] || 0) + 1; refresh(id); }, full: () => setFull(!full), flat: v => { const [id, down] = v.split("|"); slideTo(document.getElementById("look-" + id)?.querySelector(".stack"), !!down); }, menu: menuSheet, ...menu,
   open: lookOpen, swap: v => swapSheet(...v.split("|")),
   use: v => { const [l, from, to] = v.split("|"), mine = { ...day.swaps[l] }; if (from === to) delete mine[from]; else mine[from] = to; setSwaps({ ...day.swaps, [l]: mine }); refresh(l); lookOpen(l); },
   unswap: id => { const { [id]: _, ...rest } = day.swaps; setSwaps(rest); refresh(id); lookOpen(id); },
   remix: id => { const l = looks.get(id); lookSheet(newLook(l.name + " remix", onNow(l), l), true); },
   wash: async v => { const [id, l, original] = v.split("|"), p = pieces.get(id); if (await put({ pieces: [{ ...p, inWash: !p.inWash }] })) { order.forEach(refresh); swapSheet(l, original); } },
   edit: id => lookSheet(looks.get(id), false), planlook: id => dayPicker(id), look: id => { shut(); nav.go("today", id); },
-  share: async id => { const l = looks.get(id), swapped = Object.keys(day.swaps[id] || {}).length, shots = (l.photos.length && !swapped ? [l.photos[0]] : onNow(l).map(x => pieces.get(x)?.photo)).map(store.photo).filter(Boolean); if (!shots.length) return toast("Add a photo first."); await give(new File([await poster(l.name, shots)], "look.jpg", { type: "image/jpeg" })); },
+  share: async id => { const l = looks.get(id); if (l.board && (low.has(id) || !l.photos.length)) return give(new File([await boardPhoto(l)], "board.jpg", { type: "image/jpeg" })); const swapped = Object.keys(day.swaps[id] || {}).length, shots = (l.photos.length && !swapped ? [l.photos[0]] : onNow(l).map(x => pieces.get(x)?.photo)).map(store.photo).filter(Boolean); if (!shots.length) return toast("Add a photo first."); await give(new File([await poster(l.name, shots)], "look.jpg", { type: "image/jpeg" })); },
   wear: async id => {
     const l = looks.get(id), gone = missing(l, pieces, day.swaps[id])[0];
     if (gone) { lookOpen(id); return toast(`Swap the ${pieces.get(gone)?.name || "missing piece"} first. It isn't available.`); }
     const w = { id: newID(), date: Date.now(), lookID: id, name: l.name, pieces: onNow(l), verdict: "", note: "" };
-    if (await put({ wears: [w] })) { refresh(id); toast("Logged for today. Looking good.", "Undo", async () => { if (await put({ remove: [["wears", w.id]] })) refresh(id); }); }
+    if (await put({ wears: [w] })) { shut(); refresh(id); toast("Logged for today. Looking good.", "Undo", async () => { if (await put({ remove: [["wears", w.id]] })) refresh(id); }); }
   },
   shelf: (key, b) => { shelf = key; const x = b.parentNode.scrollLeft; drawCloset(); $(".chips").scrollLeft = x; },
   piece: pieceSheet,

@@ -26,7 +26,7 @@ export const put = records => save(() => store.put(Object.fromEntries(Object.ent
 let timer;
 export function toast(message, label, action) {
   const t = $("#toast"); t.innerHTML = `<span>${esc(message)}</span>${label ? `<button>${esc(label)}</button>` : ""}`; t.hidden = false;
-  (dlg.open ? dlg : document.body).append(t);
+  (dlg.open ? dlg : $("#board").open ? $("#board") : document.body).append(t);
   clearTimeout(timer); timer = setTimeout(() => t.hidden = true, label ? 7000 : 4000);
   if (label) t.querySelector("button").onclick = () => { t.hidden = true; action(); };
 }
