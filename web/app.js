@@ -39,10 +39,10 @@ function list(l) {
 }
 function page(l) {
   const mine = day.swaps[l.id] || {}, n = l.photos.length, at = (turned[l.id] || 0) % (n || 1), gone = missing(l, pieces, mine), worn = [...wears.values()].filter(w => w.lookID === l.id).map(w => w.date), last = Math.max(0, ...worn);
-  const swaps = Object.keys(mine).length, info = [swaps && `${count(swaps, "piece")} swapped for today`, plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && `Worn ${worn.length === 1 ? "once" : count(worn.length, "time")}, last ${nice(last)}`].filter(Boolean);
-  const down = depthOf(l.id) > 0;
+  const info = [plannedToday() === l.id && "Planned for today", l.lovedBy.length && l.lovedBy.join(" and ") + " loves it", last && `Worn ${worn.length === 1 ? "once" : count(worn.length, "time")}, last ${nice(last)}`].filter(Boolean);
+  const down = depthOf(l.id) > 0, swapped = Object.entries(mine).slice(0, 2).map(([a, b]) => `<button class="in" data-swap="${l.id}|${a}">${pic(pieces.get(b))}Instead of ${esc(pieces.get(a)?.name || "that piece")}</button>`).join("");
   return `<div class="photo" data-full="${l.id}"><div class="stack" data-look="${l.id}">${n ? `<div class="pane">${shot(l.photos[at], l.name)}
-  ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}</div>` : ""}<div class="pane">${board(l)}</div>${list(l)}</div>
+  ${n > 1 ? `<button class="flip" data-flip="${l.id}" aria-label="Next photo of this look">${at + 1} of ${n}</button>` : ""}<div class="ins">${swapped}</div></div>` : ""}<div class="pane">${board(l)}</div>${list(l)}</div>
   <button class="round heart" data-fav="${l.id}" aria-pressed="${l.favorite}" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.5A4.7 4.7 0 0 1 12 6.6 4.7 4.7 0 0 1 21 8.5C21 14.5 12 20 12 20Z"/></svg></button>
   <button class="round dots3" data-menu="${l.id}" aria-label="More for this look"><svg viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
   ${n ? `<div class="both" role="group" aria-label="View"><button data-flat="${l.id}|" aria-pressed="${!down}">Selfie</button><button data-flat="${l.id}|1" aria-pressed="${down}">Board</button></div>` : ""}</div>
