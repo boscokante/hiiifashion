@@ -6,7 +6,7 @@ const connect = async key => { const { Anthropic, betaTool } = await load(); ret
 const FALLBACK = { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
 const PHOTOS = { name: "view_photos", description: "Look at photos of pieces or looks when the names don't tell you enough, such as judging whether colors go together. At most 6 at a time.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, description: "Piece or look ids" } }, required: ["ids"], additionalProperties: false } };
 
-const SYSTEM = `You are the stylist inside HiiiFashion, an app for choosing outfits from clothes the person already owns. You can change their closet with your tools.
+const SYSTEM = `You are the stylist inside HiiiFASHION, an app for choosing outfits from clothes the person already owns. You can change their closet with your tools.
 
 Do what they ask right away with the tools; every change has an Undo button, so don't ask permission for ordinary changes. Ask one short question only when you can't tell which piece or look they mean.
 Suggest only pieces that are ready, never ones in the wash or retired. Prefer complete looks they already like, then small swaps, then new combinations. Consider the weather, the occasion and what they wore recently. Offer one best choice and at most two others, and call show so they can see them.

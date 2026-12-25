@@ -1,4 +1,4 @@
-// Sharing for HiiiFashion: accounts, invites, shared closets and proposed looks. Every request is checked here, and nothing else can read the tables.
+// Sharing for HiiiFASHION: accounts, invites, shared closets and proposed looks. Every request is checked here, and nothing else can read the tables.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isID, isEmail, isPublic, kindOf, photosOf, readProduct } from "./rules.js";
 // deno-lint-ignore no-explicit-any
@@ -37,7 +37,7 @@ function limit(key: string, most: number, minutes: number) { const t = Date.now(
 async function fetchPublic(url: string, most: number, accept: string) {
   for (let hop = 0; hop < 5; hop++) {
     if (!isPublic(url)) throw new Stop("That link can't be opened. Use the full https address of the item.");
-    const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(9000), headers: { Accept: accept, "User-Agent": "Mozilla/5.0 (compatible; HiiiFashion link preview)", "Accept-Language": "en" } }).catch(() => { throw new Stop("That shop didn't answer. Copy the picture and paste it instead."); });
+    const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(9000), headers: { Accept: accept, "User-Agent": "Mozilla/5.0 (compatible; HiiiFASHION link preview)", "Accept-Language": "en" } }).catch(() => { throw new Stop("That shop didn't answer. Copy the picture and paste it instead."); });
     const to = r.headers.get("location"); if (r.status >= 300 && r.status < 400 && to) { await r.body?.cancel(); url = new URL(to, url).href; continue; }
     if (!r.ok || !r.body) { await r.body?.cancel(); throw new Stop("That shop didn't let the page be read. Copy the picture and paste it instead."); }
     const parts: Uint8Array[] = []; let size = 0;
@@ -60,7 +60,7 @@ const open: Record<string, (b: Any) => Promise<Any>> = {
       if (recent.length < 5) {
         const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1e8, code = String(n).padStart(8, "0");
         await got(db.from("hf_codes").insert({ person: p.id, hash: await hash(p.id + code), expires: later(10 / 1440) }));
-        const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${MAIL}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: FROM, to: [email], subject: `${code} is your HiiiFashion code`, text: `Your HiiiFashion sign-in code is ${code}. It works for 10 minutes.\n\nIf you didn't ask for this, you can ignore it.` }) });
+        const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${MAIL}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: FROM, to: [email], subject: `${code} is your HiiiFASHION code`, text: `Your HiiiFASHION sign-in code is ${code}. It works for 10 minutes.\n\nIf you didn't ask for this, you can ignore it.` }) });
         if (!r.ok) { console.error("mail", r.status); throw new Stop("The email couldn't be sent. Try again later.", 502); }
       }
     }

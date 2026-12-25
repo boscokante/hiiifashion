@@ -1,4 +1,4 @@
-# HiiiFashion
+# HiiiFASHION
 
 Pick a complete outfit from clothes you already own. Free and open source, made in Oakland.
 

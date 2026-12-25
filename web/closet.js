@@ -148,8 +148,8 @@ export function fromBase64(body) {
 /** Checks a backup file. Throws if it isn't one of ours. */
 export function readBackup(text) {
   let d;
-  try { d = JSON.parse(text); } catch { throw new Error("That file isn't a HiiiFashion closet."); }
-  if (d?.app !== "hiiifashion" || !Array.isArray(d.pieces) || !Array.isArray(d.looks)) throw new Error("That file isn't a HiiiFashion closet.");
+  try { d = JSON.parse(text); } catch { throw new Error("That file isn't a HiiiFASHION closet."); }
+  if (d?.app !== "hiiifashion" || !Array.isArray(d.pieces) || !Array.isArray(d.looks)) throw new Error("That file isn't a HiiiFASHION closet.");
   if (d.version > 2) throw new Error("That closet was saved by a newer version. Update the app first.");
   const photos = Object.entries(d.photos || {}).filter(([k, v]) => isID(k) && typeof v === "string" && PHOTO.test(v)), has = new Set(photos.map(p => p[0])), c = cleanAll(d);
   c.pieces.forEach((p, i) => { if (!has.has(p.photo)) p.photo = ""; p.added ||= i; });

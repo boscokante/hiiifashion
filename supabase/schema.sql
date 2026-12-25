@@ -1,4 +1,4 @@
--- HiiiFashion sharing. Only the hiiifashion function can reach these tables: no browser role has any rights, and row security has no policies.
+-- HiiiFASHION sharing. Only the hiiifashion function can reach these tables: no browser role has any rights, and row security has no policies.
 create table if not exists public.hf_people (id uuid primary key default gen_random_uuid(), email text not null unique check (email = lower(email)), name text not null default '', invited_by uuid references public.hf_people on delete set null, joined timestamptz, verified boolean not null default false, created timestamptz not null default now());
 create table if not exists public.hf_sessions (hash text primary key, person uuid not null references public.hf_people on delete cascade, created timestamptz not null default now(), expires timestamptz not null);
 create table if not exists public.hf_codes (id uuid primary key default gen_random_uuid(), person uuid not null references public.hf_people on delete cascade, hash text not null, tries int not null default 0, created timestamptz not null default now(), expires timestamptz not null);

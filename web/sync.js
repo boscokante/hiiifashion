@@ -25,7 +25,7 @@ export async function sync(settings, store, tries = 3) {
   try { head = (await api(`/git/ref/heads/${branch}`)).object.sha; }
   catch (e) {
     if (e.status !== 409 && e.status !== 404) throw e;
-    head = (await api("/contents/README.md", { message: "Start closet", content: encode("# My HiiiFashion closet\n\nKeep this repository private.\n") }, "PUT")).commit.sha;
+    head = (await api("/contents/README.md", { message: "Start closet", content: encode("# My HiiiFASHION closet\n\nKeep this repository private.\n") }, "PUT")).commit.sha;
   }
   const base = await api(`/git/commits/${head}`), { tree, truncated } = await api(`/git/trees/${base.tree.sha}?recursive=1`);
   if (truncated) throw new Error("That repository is too big to sync.");
@@ -33,7 +33,7 @@ export async function sync(settings, store, tries = 3) {
   let theirs = cleanAll({});
   if (file) {
     const d = JSON.parse(decode((await api(`/git/blobs/${file.sha}`)).content));
-    if (d?.app !== "hiiifashion") throw new Error("closet.json in that repository isn't a HiiiFashion closet.");
+    if (d?.app !== "hiiifashion") throw new Error("closet.json in that repository isn't a HiiiFASHION closet.");
     if (d.version > 2) throw new Error("That closet was saved by a newer version. Update the app first.");
     theirs = cleanAll(d);
   }

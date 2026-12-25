@@ -5,7 +5,7 @@ import { data, pieces, looks, wears, plans, $, view, dlg, esc, count, nice, mone
 import { addSheet } from "./add.js";
 import { drawPlan, dayPicker, collectSheet } from "./plan.js";
 import { editBoard, boardPhoto, watch } from "./board.js";
-import { drawPeople, drawReview, drawDrafts, openInvite, openGuest, startSharing, guest, guestNews, badge } from "./share.js";
+import { drawPeople, drawReview, drawDrafts, openInvite, openGuest, welcome, startSharing, guest, guestNews, badge } from "./share.js";
 import { makeSelfie } from "./selfie.js";
 import { drawChat } from "./chat.js";
 import { drawStats, settingsSheet, startSync } from "./settings.js";
@@ -49,7 +49,7 @@ const slideTo = (s, down) => s?.scrollTo({ top: down ? s.clientHeight : 0, behav
 
 function drawToday() {
   if (!looks.size) return drawStart();
-  view.innerHTML = `<button class="filter" data-do="filter">${esc(filterName())}</button>
+  view.innerHTML = `<div class="brand"><button class="filter" data-do="filter">${esc(filterName())}</button><span class="mark">HiiiFASHION</span></div>
   <div id="deck" tabindex="0" aria-label="Looks. Swipe sideways for more, or down for the pieces.">${order.filter(id => looks.has(id)).map(id => `<section class="slide" id="look-${id}">${page(looks.get(id))}</section>`).join("")}
   <section class="slide end"><h2>${order.length ? "That's every look that fits." : "No looks fit right now."}</h2>${waiting && !showWaiting ? `<p>${waiting} more ${waiting === 1 ? "needs a piece that isn't" : "need pieces that aren't"} available.</p><button class="btn wash" data-do="waiting">Show ${waiting === 1 ? "it" : "them"}</button>` : ""}${filter.favorites || filter.weather || filter.occasion ? '<button class="btn" data-do="clear">Show all looks</button>' : ""}${order.length > 1 ? '<button class="btn" data-do="first">Back to the first look</button>' : ""}</section></div>`;
   const d = $("#deck"); d.scrollLeft = here * d.clientWidth;
@@ -93,10 +93,10 @@ function setFull(on) {
 }
 const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const installTip = () => installed() ? "" : /iPhone|iPad/.test(navigator.userAgent)
-  ? "<p><strong>Do this first:</strong> tap Share in Safari, then Add to Home Screen, and open HiiiFashion from there. Safari can clear closets kept in a browser tab.</p>"
+  ? "<p><strong>Do this first:</strong> tap Share in Safari, then Add to Home Screen, and open HiiiFASHION from there. Safari can clear closets kept in a browser tab.</p>"
   : "<p><strong>Do this first:</strong> choose Install or Add to Home Screen in your browser's menu, so your closet is kept safely.</p>";
 function drawStart() {
-  if (styling) { view.innerHTML = `<div class="start"><h2>${esc(guest?.name || "Their")} closet has no looks yet.</h2><button class="btn go" data-do="make">Make a look</button></div>`; return; }
+  if (styling) { view.innerHTML = `<div class="start"><h2>${guest?.name ? `${esc(guest.name)}'s` : "Their"} closet has no looks yet.</h2><button class="btn go" data-do="make">Make a look</button></div>`; return; }
   view.innerHTML = `<div class="start"><h2>Get dressed faster with clothes you already own.</h2>${installTip()}
   <ol class="steps"><li>Add photos of your clothes. The backgrounds come off by themselves.</li><li>Put them together as a look, with a mirror photo if you have one.</li><li>Each morning, swipe, swap anything dirty and go.</li></ol>
   <button class="btn go" data-do="add">Add ${pieces.size ? "more" : "your first"} pieces</button>${pieces.size > 1 ? '<button class="btn dark" data-do="make">Make a look</button>' : ""}
@@ -235,7 +235,7 @@ function draw() {
   for (const b of document.querySelectorAll("nav button")) b.dataset.go === nav.tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   root.classList.toggle("looks", nav.tab === "today" && looks.size > 0);
   if (nav.tab !== "today" || !looks.size) { full = false; root.classList.remove("full"); }
-  $("header h1").textContent = { today: "HiiiFashion", closet: "Closet", ask: "Ask", plan: "Plan", stats: "Stats", people: "People", review: "New ideas", drafts: "Ideas" }[nav.tab];
+  $("header h1").textContent = { today: "HiiiFASHION", closet: "Closet", ask: "Ask", plan: "Plan", stats: "Stats", people: "People", review: "New ideas", drafts: "Ideas" }[nav.tab];
   screens[nav.tab](); styling ? guestNews() : badge();
 }
 /** Opens a tab. Looks reorder only here, so pages never move under your thumb. */
@@ -313,7 +313,7 @@ let opened = dayKey(Date.now());
 document.addEventListener("visibilitychange", () => { if (document.hidden || opened === dayKey(Date.now())) return; opened = dayKey(Date.now()); setSwaps({}); here = 0; order = []; if (!dlg.open) nav.refresh(); });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-const blocked = () => { view.innerHTML = `<div class="start"><h2>Close your other HiiiFashion tabs.</h2><p>An older version is still open. Once it's closed, your closet opens here by itself.</p></div>`; };
+const blocked = () => { view.innerHTML = `<div class="start"><h2>Close your other HiiiFASHION tabs.</h2><p>An older version is still open. Once it's closed, your closet opens here by itself.</p></div>`; };
 if (styling) {
   document.body.classList.add("guest");
   const plan = $('nav [data-go="plan"]'); plan.dataset.go = "drafts"; plan.textContent = "Ideas"; $('nav [data-go="stats"]').remove();
@@ -322,7 +322,7 @@ try {
   await store.open(() => { if (!dlg.open) nav.refresh(); }, blocked);
   const invite = location.hash.match(/^#join=([\w-]{20,100})$/)?.[1];
   if (styling) await openGuest();
-  nav.go("today"); if (!styling) startSync(); startSharing();
+  nav.go("today"); if (!styling) startSync(); startSharing(); if (styling) welcome();
   if (invite) openInvite(invite);
 }
 catch (e) { view.innerHTML = `<div class="start"><h2>Your closet can't open here.</h2><p>This browser is blocking storage. Try a normal window instead of a private one.</p></div>`; console.error(e); }

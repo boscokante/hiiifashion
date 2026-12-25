@@ -73,7 +73,7 @@ async function inviteSheet(name = "", email = "") {
     // Phones only allow sharing straight from a tap, so making and sending are two taps.
     const b = $("#v-make"), send = b.cloneNode(); send.textContent = "Send the link"; b.replaceWith(send); send.disabled = false;
     send.insertAdjacentHTML("afterend", `<label>Or copy it<input readonly id="v-link" value="${esc(url)}"></label>`); $("#v-link").onfocus = x => x.target.select();
-    send.onclick = async () => { const text = `${who ? who + ", style" : "Style"} me in HiiiFashion. This link is just for you:`; try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); toast("Copied. Paste it in a message."); } } catch (x) { if (x.name !== "AbortError") toast("Copy the link below instead."); } };
+    send.onclick = async () => { const text = `${who ? who + ", style" : "Style"} me in HiiiFASHION. This link is just for you:`; try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); toast("Copied. Paste it in a message."); } } catch (x) { if (x.name !== "AbortError") toast("Copy the link below instead."); } };
     redraw();
   });
 }
@@ -130,10 +130,11 @@ taps.answer = (v, b) => busy(b, async () => {
 });
 
 // ---------- Styling someone else: their closet opens as a separate copy, and anything you change becomes a proposal
-export let guest = null;
+export let guest = null; let isNew = false;
 export async function openGuest() {
   const key = "hf-base-" + styling; guest = { name: "them", base: { pieces: [], looks: [] }, sent: [], ...recall(key, {}) };
   let r; try { r = await ask("closet", { closet: styling }); } catch (e) { if (!token()) { await signIn(() => location.reload()); return; } toast(e.message); if (e.status === 403) { await store.eraseAll(); remember(key, null); location.href = "./"; } return; }
+  isNew = !recall(key, null);
   const was = guest.base, base = { pieces: (r.data.pieces || []).map(p => clean("pieces", p)).filter(Boolean), looks: (r.data.looks || []).map(l => clean("looks", l)).filter(Boolean) };
   const before = store.lists(), gone = k => new Set(was[k].map(x => x.id).filter(id => !base[k].some(b => b.id === id))), lost = { pieces: gone("pieces"), looks: gone("looks") };
   // Their pieces always win. For looks, whoever changed it last wins, so your ideas stay until they answer.
@@ -144,6 +145,8 @@ export async function openGuest() {
   await store.replace(merged, got, before);
   guest = { name: r.name, selfies: r.selfies, base, sent: r.sent }; remember(key, guest); document.title = `Styling ${r.name}`;
 }
+/** Greets a stylist the first time they open someone's closet. */
+export function welcome() { if (isNew) sheet(`${head("Welcome to HiiiFASHION", `You're styling ${guest.name}.`)}<p>Swipe through ${esc(guest.name)}'s looks, put new ones together, or add something you found online. Nothing changes in their closet until they accept it.</p><button class="btn go" data-do="shut">Look around</button><button class="btn" data-do="make">Make a look</button>`); }
 const drafts = () => changes(store.lists(), guest.base);
 export const guestNews = () => { const b = $("#news"); if (!styling || !guest || !b) return; const n = drafts().filter(d => !sentOf(d)).length; b.hidden = nav.tab === "drafts"; b.dataset.go = "drafts"; b.textContent = n ? `Styling ${guest.name}. ${count(n, "idea")} to send` : `You're styling ${guest.name}`; };
 const idOf = d => d.look?.id || d.pieces[0].id, sentOf = d => guest.sent.find(s => s.target === idOf(d) && (s.status !== "rejected") && Date.parse(s.created) >= Math.max(d.look?.updated || 0, ...d.pieces.map(p => p.updated)));
