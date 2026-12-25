@@ -37,8 +37,24 @@ function drawToday() {
   <div id="deck" tabindex="0" aria-label="Looks, swipe sideways">${order.filter(id => looks.has(id)).map(id => `<section class="slide" id="look-${id}">${page(looks.get(id))}</section>`).join("")}
   <section class="slide end"><h2>${order.length ? "That's every look that fits." : "No looks fit right now."}</h2>${waiting && !showWaiting ? `<p>${waiting} more ${waiting === 1 ? "needs a piece that isn't" : "need pieces that aren't"} available.</p><button class="btn wash" data-do="waiting">Show ${waiting === 1 ? "it" : "them"}</button>` : ""}${filter.favorites || filter.weather || filter.occasion ? '<button class="btn" data-do="clear">Show all looks</button>' : ""}${order.length > 1 ? '<button class="btn" data-do="first">Back to the first look</button>' : ""}</section></div>`;
   const d = $("#deck"); d.scrollLeft = here * d.clientWidth;
-  d.addEventListener("scroll", () => { if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); }, { passive: true });
+  const on = (type, f) => d.addEventListener(type, f, { passive: true }), lift = () => { touching = false; settle(); };
+  touching = false;
+  on("scroll", () => { if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); settle(); });
+  on("touchstart", () => { touching = true; }); on("touchend", lift); on("scrollend", lift);
+  // Chrome sends touchcancel when a scroll starts, with the finger still down. It also has scrollend, which says when it's over.
+  on("touchcancel", () => { if (!("onscrollend" in window)) lift(); });
 }
+// A swipe always ends on a whole look, even when a tap or a redraw interrupts the browser's own snapping.
+let touching = false, settling = 0, stale = false;
+const between = d => Math.abs(d.scrollLeft - here * d.clientWidth) > 1;
+function settle() {
+  clearTimeout(settling);
+  settling = setTimeout(() => {
+    const d = $("#deck"); if (!d?.clientWidth || touching) return;
+    if (between(d)) d.scrollTo({ left: here * d.clientWidth, behavior: calm() }); else if (stale) nav.refresh();
+  }, 150);
+}
+const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth";
 function setFull(on) {
   const at = here; full = on; root.classList.toggle("full", on);
   const d = $("#deck"); if (d) { d.scrollLeft = at * d.clientWidth; here = at; }
@@ -168,13 +184,17 @@ nav.go = (name, look) => {
   draw();
 };
 /** Redraws after a change made elsewhere, such as by the chat or a sync. */
-nav.refresh = () => { if (nav.tab === "ask") return; const top = $(".page")?.scrollTop; nav.go(nav.tab); if (top) $(".page").scrollTop = top; };
+nav.refresh = () => {
+  if (nav.tab === "ask") return;
+  const d = $("#deck"); stale = !!d && (touching || between(d)); if (stale) return settle(); // wait for the swipe to finish
+  const top = $(".page")?.scrollTop; nav.go(nav.tab); if (top) $(".page").scrollTop = top;
+};
 const setFilter = f => { filter = f; remember("hf-filter", f); };
 
 Object.assign(actions, {
   shut, add: addSheet, settings: settingsSheet, filter: filterSheet, make: () => { picking = new Set(); shelf = "all"; nav.go("closet"); }, stop: () => { picking = null; draw(); },
   waiting: () => { showWaiting = true; here = 0; reorder(); draw(); }, clear: () => { setFilter({ favorites: false, weather: "", occasion: "" }); here = 0; reorder(); draw(); },
-  first: () => $("#deck").scrollTo({ left: 0, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }),
+  first: () => $("#deck").scrollTo({ left: 0, behavior: calm() }),
   clean: async () => { if (await put({ pieces: [...pieces.values()].filter(p => p.inWash).map(p => ({ ...p, inWash: false })) })) drawGrid(); },
   savepick: async () => {
     if (picking.size < 2) return toast("Pick at least two pieces.");
