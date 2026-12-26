@@ -1,7 +1,7 @@
 import { WEATHER, OCCASIONS, CATEGORIES, available, missing, pickLooks, alternatives, newID, dayKey, dayTime, stats, byWearOrder } from "./closet.js";
 import * as store from "./storage.js";
 import { shrink, cutOut, poster, turn, trim } from "./photos.js";
-import { data, pieces, looks, wears, plans, $, view, dlg, esc, count, nice, money, recall, remember, actions, taps, nav, day, setSwaps, onNow, put, toast, removeWithUndo, shut, sheet, head, options, pic, card, give, shot, styling } from "./ui.js";
+import { lookCard, data, pieces, looks, wears, plans, $, view, dlg, esc, count, nice, money, recall, remember, actions, taps, nav, day, setSwaps, onNow, put, toast, removeWithUndo, shut, sheet, head, options, pic, card, give, shot, styling } from "./ui.js";
 import { addSheet } from "./add.js";
 import { drawPlan, dayPicker, collectSheet } from "./plan.js";
 import { editBoard, boardPhoto, watch } from "./board.js";
@@ -12,7 +12,7 @@ import { drawStats, settingsSheet, startSync } from "./settings.js";
 
 let filter = { favorites: true, weather: "", occasion: "", ...recall("hf-filter", {}) };
 let order = [], waiting = 0, showWaiting = false, here = 0, shelf = "all", search = "", picking = null, turned = {}, full = false, depth = new Map(), extra = new Map();
-const WARDROBE = { ...CATEGORIES, wash: "In the wash", retired: "Retired" }, root = $("#app");
+const WARDROBE = { ...CATEGORIES, wash: "In the wash", retired: "Gone" }, root = $("#app");
 
 // ---------- Looks, one per screen
 const plannedToday = () => plans.get(dayKey(Date.now()))?.lookID;
@@ -158,7 +158,7 @@ function swapSheet(lookID, original) {
   const l = looks.get(lookID), mine = day.swaps[lookID] || {}, id = mine[original] || original, p = pieces.get(id), alts = alternatives(data, l, original, mine);
   sheet(`${head(p?.name || "Missing piece", available(p) ? "Tap a piece to wear it instead." : "Not available. Pick another.", p || {})}
   <div class="bar">${p ? `<button class="btn wash" data-wash="${id}|${lookID}|${original}">${p.inWash ? "It's clean again" : "In the wash"}</button>` : ""}<button class="btn" data-open="${lookID}">Back to the look</button></div>
-  <div class="grid">${alts.map(a => card(a, `use="${lookID}|${original}|${a.id}"`)).join("") || "<p>Nothing else is clean in this category.</p>"}</div>`);
+  <div class="grid">${alts.map(a => card(a, `use="${lookID}|${original}|${a.id}"`)).join("") || "<p>Nothing else is clean in this category.</p>"}</div>${p && !p.retired && !styling ? `<button class="plain" data-toss="${id}">Get rid of this piece</button>` : ""}`);
 }
 /** Wires a photo button to a preview. Returns a function that gives the chosen photo. */
 function photoField(input, preview, message) {
@@ -197,15 +197,16 @@ function drawGrid() {
   const all = [...pieces.values()].sort((a, b) => b.added - a.added), s = search.toLowerCase();
   const list = all.filter(p => (shelf === "wash" ? p.inWash && !p.retired : shelf === "retired" ? p.retired : !p.retired && (shelf === "all" || p.category === shelf)) && (!s || [p.name, CATEGORIES[p.category], p.brand, p.color, ...p.tags].join(" ").toLowerCase().includes(s)));
   $("#grid").innerHTML = list.map(p => picking ? card(p, `pick="${p.id}"`, picking.has(p.id)) : card(p, `piece="${p.id}"`)).join("");
-  $("#count").textContent = picking ? "Tap the pieces that go together" : count(list.length, "piece");
+  $("#count").textContent = picking ? picking.out ? "Tap the pieces you're done with" : "Tap the pieces that go together" : count(list.length, "piece");
   const dirty = all.filter(p => p.inWash && !p.retired).length, c = $("#clean");
   c.hidden = !dirty || !!picking; c.textContent = dirty === 1 ? "Mark 1 piece clean" : `Mark all ${dirty} clean`;
-  if (picking) $("#savepick").textContent = `Save look (${picking.size})`;
+  if (picking) pickLabel();
 }
+const pickLabel = () => { $("#savepick").textContent = picking.out ? `Get rid of ${picking.size || "pieces"}` : `Save look (${picking.size})`; };
 function drawCloset() {
   view.innerHTML = `<div class="page"><input class="search" id="q" type="search" placeholder="Search closet" aria-label="Search closet" value="${esc(search)}">
   <div class="chips">${Object.entries({ all: "All", ...WARDROBE }).map(([k, v]) => `<button class="chip" data-shelf="${k}" aria-pressed="${k === shelf}">${v}</button>`).join("")}</div>
-  <div class="bar">${picking ? '<button class="btn go" id="savepick" data-do="savepick"></button><button class="btn" data-do="stop">Cancel</button>' : '<button class="btn go" data-do="add">Add pieces</button><button class="btn dark" data-do="make">Make a look</button>'}<button class="btn wash" id="clean" data-do="clean" hidden></button></div>
+  <div class="bar">${picking ? '<button class="btn go" id="savepick" data-do="savepick"></button><button class="btn" data-do="stop">Cancel</button>' : '<button class="btn go" data-do="add">Add pieces</button><button class="btn dark" data-do="make">Make a look</button>' + (styling ? "" : '<button class="btn" data-do="clearout">Clear out</button>')}<button class="btn wash" id="clean" data-do="clean" hidden></button></div>
   <p id="count" class="hint" role="status"></p><div class="grid" id="grid"></div></div>`;
   $("#q").oninput = e => { search = e.target.value; drawGrid(); };
   drawGrid();
@@ -215,14 +216,13 @@ function pieceSheet(id) {
   const p = pieces.get(id), used = [...looks.values()].filter(l => l.pieces.includes(id)), s = stats(data).rows.get(id);
   const facts = [s.wears ? `Worn ${count(s.wears, "time")}, last ${nice(s.last)}` : "No wears logged yet", s.perWear !== null && s.wears && `${money(s.perWear)} per wear`, used.length && `In ${count(used.length, "look")}`].filter(Boolean).join(". ");
   sheet(`${head(p.name, facts)}<img class="shot tall" id="f-shot" src="" alt="${esc(p.name)}">
-  <div class="bar"><button class="btn" id="f-turn">Rotate</button><button class="btn" id="f-cut">Remove background</button><label class="btn pick">New photo<input type="file" id="f-file" accept="image/*"></label></div><p id="f-msg" role="status"></p>
+  <div class="bar"><button class="btn" id="f-turn">Rotate</button><button class="btn" id="f-cut">Remove background</button><label class="btn pick">New photo<input type="file" id="f-file" accept="image/*"></label>${p.retired ? "" : `<button class="btn dark" data-toss="${id}">Get rid of this</button>`}</div><p id="f-msg" role="status"></p>
   <label class="check"><input type="checkbox" id="f-wash" ${p.inWash ? "checked" : ""}>In the wash</label><label class="check"><input type="checkbox" id="f-wanted" ${p.wanted ? "checked" : ""}>Not bought yet</label>
   <label>Name<input id="f-name" value="${esc(p.name)}" maxlength="80"></label><label>Category<select id="f-category">${options(CATEGORIES, p.category)}</select></label>
   <div class="two"><label>Brand<input id="f-brand" value="${esc(p.brand)}" maxlength="80"></label><label>Color<input id="f-color" value="${esc(p.color)}" maxlength="80"></label><label>Size<input id="f-size" value="${esc(p.size)}" maxlength="40"></label><label>Price<input id="f-price" type="number" inputmode="decimal" min="0" step="0.01" value="${p.price || ""}"></label></div>
   <label>Bought<input id="f-bought" type="date" value="${esc(p.bought)}"></label><label>Tags, with commas between<input id="f-tags" value="${esc(p.tags.join(", "))}" placeholder="linen, stage, summer"></label>
   <label>Link<input id="f-link" type="url" value="${esc(p.link)}" placeholder="https://"></label>${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Open the link</a>` : ""}<label>Notes<textarea id="f-notes" rows="2" maxlength="1000">${esc(p.notes)}</textarea></label>
-  <label class="check"><input type="checkbox" id="f-off" ${p.retired ? "checked" : ""}>Retired: keep it in history, stop suggesting it</label>
-  <button class="btn go stick" id="f-save">Save</button><button class="plain" id="f-delete">Delete this piece</button>`);
+  <button class="btn go stick" id="f-save">Save</button>${p.retired ? '<button class="btn" id="f-back">Bring it back</button><button class="plain" id="f-delete">Delete it for good</button>' : ""}`);
   const shot = $("#f-shot"), msg = $("#f-msg"), photo = photoField($("#f-file"), shot, msg), old = store.photo(p.photo);
   old ? shot.src = store.photoURL(p.photo) : shot.hidden = true; $("#f-cut").disabled = $("#f-turn").disabled = !old; $("#f-file").addEventListener("change", () => $("#f-cut").disabled = $("#f-turn").disabled = false);
   $("#f-turn").onclick = async e => { const b = e.target; b.disabled = true; try { const out = await turn(photo.get() || old, "left"); if (b.isConnected) { photo.show(out); msg.textContent = "Tap Save to keep it."; } } catch (x) { msg.textContent = x.message; } b.disabled = false; };
@@ -234,10 +234,31 @@ function pieceSheet(id) {
   $("#f-save").onclick = async () => {
     const link = $("#f-link").value.trim(), blob = photo.get(), key = "p-" + newID();
     if (link && !/^https?:\/\/\S+\.\S+/i.test(link)) { toast("The link should start with https://"); return; }
-    const next = { ...p, name: $("#f-name").value.trim() || p.name, category: $("#f-category").value, brand: $("#f-brand").value, color: $("#f-color").value, size: $("#f-size").value, price: Number($("#f-price").value) || 0, bought: $("#f-bought").value, tags: $("#f-tags").value.split(","), link, notes: $("#f-notes").value, inWash: $("#f-wash").checked, retired: $("#f-off").checked, wanted: $("#f-wanted").checked, ...(blob && { photo: key }) };
+    const next = { ...p, name: $("#f-name").value.trim() || p.name, category: $("#f-category").value, brand: $("#f-brand").value, color: $("#f-color").value, size: $("#f-size").value, price: Number($("#f-price").value) || 0, bought: $("#f-bought").value, tags: $("#f-tags").value.split(","), link, notes: $("#f-notes").value, inWash: $("#f-wash").checked, wanted: $("#f-wanted").checked, ...(blob && { photo: key }) };
     if (await put({ photos: blob ? [[key, blob]] : [], pieces: [next] })) { shut(); nav.refresh(); }
   };
-  $("#f-delete").onclick = () => used.length ? toast(`It's in ${count(used.length, "look")}. Mark it retired instead.`) : removeWithUndo("pieces", p, "Piece deleted.", () => { shut(); nav.refresh(); });
+  if (!p.retired) return;
+  $("#f-back").onclick = async () => { if (await put({ pieces: [{ ...p, retired: false }] })) { shut(); nav.refresh(); toast(`${p.name} is back in your closet.`); } };
+  $("#f-delete").onclick = () => used.length ? toast(`It's still in ${count(used.length, "look")}. Delete ${used.length === 1 ? "that look" : "those looks"} first.`) : removeWithUndo("pieces", p, "Piece deleted.", () => { shut(); nav.refresh(); });
+}
+/** Gets rid of pieces, and of the looks that need them unless a look is kept. Pieces move to Gone, so the wear history stays and they can come back. */
+function tossSheet(ids) {
+  const all = ids.map(id => pieces.get(id)).filter(p => p && !p.retired), out = new Set(all.map(p => p.id)), used = [...looks.values()].filter(l => l.pieces.some(id => out.has(id))), going = new Set(used.map(l => l.id));
+  if (!all.length) return;
+  const it = all.length === 1 ? "it" : "them", what = all.length === 1 ? all[0].name : count(all.length, "piece");
+  sheet(`${head(`Get rid of ${what}?`, "", all.length === 1 ? all[0] : undefined)}${all.length > 1 ? `<div class="mini-row">${all.map(p => pic(p)).join("")}</div>` : ""}
+  ${used.length ? `<p>${used.length === 1 ? "This look goes" : `These ${used.length} looks go`} too. Tap a look to keep it without ${it}.</p><div class="grid toss">${used.map(l => lookCard(l, `keep="${l.id}"`, true)).join("")}</div>` : `<p>No looks use ${it}.</p>`}
+  <button class="btn go stick" id="t-go"></button><p class="hint">Pieces move to Gone in your closet, where you can bring them back. Looks are deleted.</p>`);
+  const label = () => { $("#t-go").textContent = `Get rid of ${all.length === 1 ? "it" : count(all.length, "piece")}${going.size ? ` and ${count(going.size, "look")}` : ""}`; };
+  label();
+  taps.keep = (id, b) => { going.has(id) ? going.delete(id) : going.add(id); b.setAttribute("aria-pressed", going.has(id)); label(); };
+  $("#t-go").onclick = async () => {
+    const kept = used.filter(l => !going.has(l.id)).map(l => ({ ...l, pieces: l.pieces.filter(id => !out.has(id)), ...(l.board && { board: l.board.filter(i => !out.has(i.id)) }) }));
+    if (kept.some(l => !l.pieces.length)) return toast("A look you're keeping would have no pieces left.");
+    if (!await put({ pieces: all.map(p => ({ ...p, retired: true })), looks: kept, remove: [...going].map(id => ["looks", id]) })) return;
+    picking = null; shut(); nav.refresh();
+    toast(`Gone: ${what}${going.size ? `, with ${count(going.size, "look")}` : ""}.`, "Undo", async () => { if (await put({ pieces: all, looks: used })) nav.refresh(); });
+  };
 }
 
 // ---------- Getting around
@@ -268,7 +289,9 @@ Object.assign(actions, {
   waiting: () => { showWaiting = true; here = 0; reorder(); draw(); }, clear: () => { setFilter({ favorites: false, weather: "", occasion: "" }); here = 0; reorder(); draw(); },
   first: () => $("#deck").scrollTo({ left: 0, behavior: calm() }),
   clean: async () => { if (await put({ pieces: [...pieces.values()].filter(p => p.inWash).map(p => ({ ...p, inWash: false })) })) drawGrid(); },
+  clearout: () => { picking = new Set(); picking.out = true; if (["wash", "retired"].includes(shelf)) shelf = "all"; draw(); },
   savepick: async () => {
+    if (picking.out) return picking.size ? tossSheet([...picking]) : toast("Tap the pieces you're done with first.");
     if (picking.size < 2) return toast("Pick at least two pieces.");
     const ids = [...picking].sort(byWearOrder(pieces)), old = looks.get(picking.look);
     if (!old) return lookSheet(newLook("", ids), true);
@@ -295,8 +318,8 @@ Object.assign(taps, {
     if (await put({ wears: [w] })) { shut(); refresh(id); toast("Logged for today. Looking good.", "Undo", async () => { if (await put({ remove: [["wears", w.id]] })) refresh(id); }); }
   },
   shelf: (key, b) => { shelf = key; const x = b.parentNode.scrollLeft; drawCloset(); $(".chips").scrollLeft = x; },
-  piece: pieceSheet,
-  pick: (id, b) => { picking.has(id) ? picking.delete(id) : picking.add(id); b.setAttribute("aria-pressed", picking.has(id)); $("#savepick").textContent = `Save look (${picking.size})`; },
+  piece: pieceSheet, toss: id => tossSheet([id]),
+  pick: (id, b) => { picking.has(id) ? picking.delete(id) : picking.add(id); b.setAttribute("aria-pressed", picking.has(id)); pickLabel(); },
 });
 document.addEventListener("click", e => {
   if (e.target === dlg) return shut();

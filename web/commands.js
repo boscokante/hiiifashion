@@ -31,7 +31,7 @@ const plain = v => String(v).replace(/[\n|]+/g, " ");
 /** The closet as text for the AI. */
 export function describe(data, swaps = {}, now = Date.now()) {
   const { rows } = stats(data, now), names = l => l.map(id => plain(data.pieces.get(id)?.name || id)).join(", ");
-  const piece = ({ piece: p, wears, last }) => [p.id, plain(p.name), p.category, [p.brand, p.color, p.size, p.price && `$${p.price}`, ...p.tags].filter(Boolean).map(plain).join(", "), p.retired ? "RETIRED" : p.wanted ? "NOT BOUGHT YET" : p.inWash ? "IN THE WASH" : "ready", wears ? `worn ${wears}x, last ${dayKey(last)}` : "no wears logged", plain(p.notes)].filter(Boolean).join(" | ");
+  const piece = ({ piece: p, wears, last }) => [p.id, plain(p.name), p.category, [p.brand, p.color, p.size, p.price && `$${p.price}`, ...p.tags].filter(Boolean).map(plain).join(", "), p.retired ? "GONE" : p.wanted ? "NOT BOUGHT YET" : p.inWash ? "IN THE WASH" : "ready", wears ? `worn ${wears}x, last ${dayKey(last)}` : "no wears logged", plain(p.notes)].filter(Boolean).join(" | ");
   const look = l => [l.id, plain(l.name), `pieces: ${l.pieces.join(", ")}`, l.weather, l.occasion, l.favorite && "favorite", l.lovedBy.length && `loved by ${plain(l.lovedBy.join(", "))}`, l.photos.length && "has photo", Object.keys(swaps[l.id] || {}).length && `today with ${names(wearing(l, swaps[l.id]))}`, missing(l, data.pieces, swaps[l.id]).length && `NOT READY: ${names(missing(l, data.pieces, swaps[l.id]))}`].filter(Boolean).join(" | ");
   const today = dayKey(now), part = (title, lines) => `${title} (${lines.length})\n${lines.join("\n") || "none"}`;
   return [
