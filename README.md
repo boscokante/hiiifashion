@@ -2,7 +2,7 @@
 
 # HiiiFASHION
 
-Pick a complete outfit from clothes you already own. Free and open source, made in Oakland.
+Look better in clothes you already own. HiiiFASHION helps you see complete outfits, improve them and keep the ones that work. It makes mornings quicker, too. Free and open source, made in Oakland.
 
 - Swipe through your looks full screen. Swipe down on a photo to see its pieces laid out, or open a look to swap any of them.
 - Add clothes from photos. Backgrounds come off on your phone, for free.

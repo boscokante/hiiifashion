@@ -109,8 +109,8 @@ const installTip = () => installed() ? "" : /iPhone|iPad/.test(navigator.userAge
   : "<p><strong>Do this first:</strong> choose Install or Add to Home Screen in your browser's menu, so your closet is kept safely.</p>";
 function drawStart() {
   if (styling) { view.innerHTML = `<div class="start"><h2>${guest?.name ? `${esc(guest.name)}'s` : "Their"} closet has no looks yet.</h2><button class="btn go" data-do="make">Make a look</button></div>`; return; }
-  view.innerHTML = `<div class="start"><h2>Get dressed faster with clothes you already own.</h2>${installTip()}
-  <ol class="steps"><li>Add photos of your clothes. The backgrounds come off by themselves.</li><li>Put them together as a look, with a mirror photo if you have one.</li><li>Each morning, swipe, swap anything dirty and go.</li></ol>
+  view.innerHTML = `<div class="start"><h2>Look better in clothes you already own.</h2>${installTip()}
+  <ol class="steps"><li>Add photos of your clothes. The backgrounds come off by themselves.</li><li>Put them together as a look, and see the whole outfit before you wear it.</li><li>Swap pieces until it looks right, and keep the looks you feel great in. Mornings get quicker, too.</li></ol>
   <button class="btn go" data-do="add">Add ${pieces.size ? "more" : "your first"} pieces</button>${pieces.size > 1 ? '<button class="btn dark" data-do="make">Make a look</button>' : ""}
   <label class="btn pick">Open a closet file<input type="file" data-import accept=".json,application/json"></label><button class="btn" data-do="settings">Settings and sync</button>
   <p>Your closet stays on this device unless you turn on sync, chat or sharing. No ads, no tracking.</p></div>`;
