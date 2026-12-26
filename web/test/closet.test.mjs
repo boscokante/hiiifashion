@@ -43,3 +43,11 @@ test("a trip suggests leaving home shoes only one look needs", () => {
   assert.deepEqual(p.ideas, [{ piece: "loafers", look: "c", instead: "boots", saves: 6 }]); assert.ok(p.fits);
   const less = packing({ ...trip, skip: ["loafers"] }, c); assert.ok(less.liters < p.liters); assert.ok(!inside({ ...trip, skip: ["loafers"] }, c).includes("loafers")); assert.deepEqual(less.ideas, []);
 });
+
+test("a dress fills the space bottoms would, and swaps only with other dresses", () => {
+  const b = autoBoard([{ id: "coat", category: "layers", ratio: 1 }, { id: "dress", category: "dresses", ratio: 2 }, { id: "heels", category: "shoes", ratio: .6 }]), at = Object.fromEntries(b.map(i => [i.id, i]));
+  assert.ok(at.coat.x < at.dress.x && at.dress.x === at.heels.x && at.dress.y < at.heels.y);
+  const d = readBackup(JSON.stringify({ app: "hiiifashion", version: 1, pieces: [["red", "dresses"], ["blue", "dresses"], ["tee", "tops"]].map(([id, category]) => ({ id, name: id, category })), looks: [{ id: "x", name: "X", pieces: ["red"] }] }));
+  const data = { pieces: new Map(d.pieces.map(p => [p.id, p])), looks: new Map(d.looks.map(l => [l.id, l])) };
+  assert.deepEqual(alternatives(data, d.looks[0], "red").map(p => p.id), ["blue"]);
+});

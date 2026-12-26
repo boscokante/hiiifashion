@@ -20,6 +20,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 /* The logo sits top left. The filter sits under the Selfie/Board switch, so the middle stays clear for faces. */
 .logo{position:absolute;z-index:2;left:12px;top:calc(max(8px,env(safe-area-inset-top)) + 14px);width:min(24vw,108px);pointer-events:none;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #fff)}
 .filter{position:absolute;z-index:2;right:12px;top:calc(max(8px,env(safe-area-inset-top)) + 54px);max-width:147px;line-height:1.15}
+.jump{position:absolute;z-index:2;left:12px;top:calc(max(8px,env(safe-area-inset-top)) + 54px);border-radius:22px;background:#f2f2f2e6;padding:0 14px;font-size:14px}
 .opening{height:100%;display:grid;place-content:center;gap:10px;text-align:center}.opening img{width:min(72vw,360px)}
 .ins{position:absolute;right:12px;bottom:10px;display:grid;gap:8px}.in{width:104px;padding:6px;background:#fff;border:2px solid var(--swap);border-radius:12px;font-size:13px;text-align:left}.in img{display:block;width:100%;height:78px;object-fit:contain}
 .stack{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory;scrollbar-width:none}.stack::-webkit-scrollbar{display:none}
@@ -29,7 +30,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 .pane .ins{bottom:66px}
 .board{position:absolute;inset:0;display:flex;gap:6px;padding:calc(60px + env(safe-area-inset-top)) 10px 64px}
 .board>div{flex:3 1 0;display:flex;flex-direction:column;justify-content:center;gap:8px}.board>.small{flex-grow:1.5}
-.board>div>div{position:relative;flex:3 1 0;min-height:0;max-height:52%}.board .bottoms{flex-grow:5;max-height:72%}.board .shoes{flex-grow:2;max-height:28%}.board .extras{flex-grow:1;max-height:24%}
+.board>div>div{position:relative;flex:3 1 0;min-height:0;max-height:52%}.board .bottoms{flex-grow:5;max-height:72%}.board .dresses{flex-grow:6;max-height:76%}.board .shoes{flex-grow:2;max-height:28%}.board .extras{flex-grow:1;max-height:24%}
 .board img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px 10px}.name{flex:1 1 130px}.name h2{font-size:18px}.name p{color:var(--soft);font-size:13px;padding-top:2px}.foot .btn{min-height:48px;padding:0 15px}
 .hint{font-size:13px;color:var(--soft);padding-top:6px}
@@ -57,7 +58,7 @@ label.pick{display:inline-flex;align-items:center;justify-content:center;color:v
 .check{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--ink)}
 label textarea{height:auto;padding:12px;resize:vertical}a{color:inherit}
 /* Looks fill the screen: the title bar goes, and a tap clears everything but the photo. */
-.looks header,.full nav,.full .foot,.full .logo,.full .filter,.full .photo>button,.full .pane:not(.list) button,.full .both{display:none}#app.looks{padding-top:0}.photo{cursor:pointer}.pane>img{padding-top:env(safe-area-inset-top)}
+.looks header,.full nav,.full .foot,.full .logo,.full .filter,.full .jump,.full .photo>button,.full .pane:not(.list) button,.full .both{display:none}#app.looks{padding-top:0}.photo{cursor:pointer}.pane>img{padding-top:env(safe-area-inset-top)}
 .full .pane>img{padding-bottom:env(safe-area-inset-bottom)}.full .board{padding:calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))}
 .wrap{display:flex;flex-wrap:wrap;gap:8px}.sheet .grid.big{grid-template-columns:1fr 1fr;font-size:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.shot.tall{height:300px}
 .stick{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 8px #fff}.btn:disabled{opacity:.5}.sec{padding:22px 0 8px}.sheet h3{padding-top:8px}
@@ -98,5 +99,6 @@ label textarea{height:auto;padding:12px;resize:vertical}a{color:inherit}
 @media(max-width:350px){.board:not(.free)>div{padding-top:48px}}.full .board>div{padding-top:0!important}.full .board.free{padding-top:calc(8px + env(safe-area-inset-top))}
 /* The list of pieces, below the board */
 .pane.list{height:auto;min-height:100%;background:#fff;padding:max(12px,env(safe-area-inset-top)) 16px 24px;display:grid;gap:14px;align-content:start}.list .top{display:flex;gap:14px;align-items:center}.list .top div{flex:1}.list .x svg{display:block;margin:auto;width:24px;fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.list .grid.big{grid-template-columns:1fr 1fr;font-size:16px}
-.heart,.dots3,.both,.logo,.filter{transition:opacity .15s,visibility .15s}.listed .heart,.listed .dots3,.listed .both,.listing .logo,.listing .filter{opacity:0;visibility:hidden}.listed [data-open]{visibility:hidden}
+.heart,.dots3,.both,.logo,.filter,.jump{transition:opacity .15s,visibility .15s}.listed .heart,.listed .dots3,.listed .both,.listing .logo,.listing .filter,.listing .jump{opacity:0;visibility:hidden}.listed [data-open]{visibility:hidden}
+.card.look[aria-pressed=true]>img{outline-offset:-4px}.jumps .card span{overflow-wrap:anywhere}
 .toss .card[aria-pressed=true]>img,.toss .card[aria-pressed=true]>.mini{opacity:.35}.toss .card>b{display:none}.toss .card::after{content:"Keep";position:absolute;right:6px;top:6px;background:var(--go);border-radius:14px;padding:3px 10px;font-size:13px;font-weight:700}.toss .card[aria-pressed=true]::after{content:"Goes";background:var(--ink);color:#fff}

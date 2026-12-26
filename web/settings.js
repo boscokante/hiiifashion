@@ -12,7 +12,7 @@ export function drawStats() {
   view.innerHTML = `<div class="page"><div class="facts"><p><b>${s.count}</b>${s.count === 1 ? "piece" : "pieces"}</p><p><b>${looks.size}</b>${looks.size === 1 ? "look" : "looks"}</p><p><b>${s.count ? Math.round(s.recent / s.count * 100) : 0}%</b>worn in 90 days</p><p><b>${s.priced ? money(s.value) : "–"}</b>closet value</p></div>
   ${wears.size ? "" : "<p>Tap Wear this each day and your habits show up here.</p>"}${s.priced ? `<p class="hint">Value covers the ${count(s.priced, "piece")} with a price.</p>` : '<p class="hint">Add prices to your pieces to see closet value and cost per wear.</p>'}
   ${row("Most worn", s.most, r => count(r.wears, "wear"))}${row("Best value", s.best, r => `${money(r.perWear)} per wear`)}${wears.size ? row("Not worn lately", s.resting, r => r.last ? `Last ${nice(r.last)}` : "Not logged yet") : ""}
-  <h2 class="sec">What you own</h2>${s.categories.map(([c, n]) => `<div class="meter"><span>${CATEGORIES[c]}</span><i style="width:${n / top * 100}%"></i><b>${n}</b></div>`).join("")}
+  <h2 class="sec">What you own</h2>${s.categories.filter(([c, n]) => n || c !== "dresses").map(([c, n]) => `<div class="meter"><span>${CATEGORIES[c]}</span><i style="width:${n / top * 100}%"></i><b>${n}</b></div>`).join("")}
   <div class="bar"><button class="btn" data-do="csv">Save a spreadsheet</button><button class="btn" data-do="settings">Settings</button></div></div>`;
 }
 actions.csv = () => give(new File(["\ufeff" + toCSV(data)], `closet-${today()}.csv`, { type: "text/csv" }));

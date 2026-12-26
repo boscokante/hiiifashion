@@ -54,7 +54,7 @@ function explain(Anthropic, e) {
   return e?.message || "Something went wrong.";
 }
 
-const DETAILS = { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["photo", "name", "category", "color", "brand", "turn"], properties: { photo: { type: "integer" }, name: { type: "string" }, category: { type: "string", enum: ["tops", "layers", "bottoms", "shoes", "extras"] }, color: { type: "string" }, brand: { type: "string" }, turn: { type: "string", enum: ["none", "left", "right", "upside_down"] } } } } } };
+const DETAILS = { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["photo", "name", "category", "color", "brand", "turn"], properties: { photo: { type: "integer" }, name: { type: "string" }, category: { type: "string", enum: ["tops", "dresses", "layers", "bottoms", "shoes", "extras"] }, color: { type: "string" }, brand: { type: "string" }, turn: { type: "string", enum: ["none", "left", "right", "upside_down"] } } } } } };
 /** Names the clothes in some photos. Gives one entry per photo number. */
 export async function nameClothes({ key, model }, photos) {
   const { Anthropic, client } = await connect(key);

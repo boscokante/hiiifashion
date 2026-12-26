@@ -1,13 +1,13 @@
 // Closet rules with no screen or storage code, so the app, the AI chat and the command line all share them.
 export const KINDS = ["pieces", "looks", "wears", "plans", "lists", "gone"];
-export const CATEGORIES = { tops: "Tops", layers: "Layers", bottoms: "Bottoms", shoes: "Shoes", extras: "Extras" };
+export const CATEGORIES = { tops: "Tops", dresses: "Dresses", layers: "Layers", bottoms: "Bottoms", shoes: "Shoes", extras: "Extras" };
 export const WEATHER = { warm: "Warm", mild: "Mild", cold: "Cold" };
 export const OCCASIONS = { casual: "Casual", dressedUp: "Dressed up" };
 export const LISTS = { packing: "Trip", capsule: "Collection", wishlist: "Wish list" };
 /** Bags for a trip and roughly how many liters each one holds. */
 export const BAGS = { personal: ["Backpack", 20], carryon: ["Carry-on", 40], both: ["Carry-on and backpack", 60], checked: ["Checked bag", 90] };
-const LITERS = { tops: 1.5, layers: 5, bottoms: 2.5, shoes: 6, extras: .5 };
-export const WEAR_ORDER = ["extras", "layers", "tops", "bottoms", "shoes"];
+const LITERS = { tops: 1.5, dresses: 2.5, layers: 5, bottoms: 2.5, shoes: 6, extras: .5 };
+export const WEAR_ORDER = ["extras", "layers", "tops", "dresses", "bottoms", "shoes"];
 const DAY = 86400000;
 
 export const newID = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -41,9 +41,9 @@ export function alternatives({ looks, pieces }, look, original, swaps = {}) {
 }
 
 // ---------- Boards: each look's pieces as a collage. x and y are the middle of an item and w its width, in thousandths of a 3 by 4 board. Later items are in front.
-/** Lays pieces out: tops beside bottoms and shoes, small things down the side. Takes [{ id, category, ratio }], where ratio is height over width. */
+/** Lays pieces out: tops beside bottoms, dresses and shoes, small things down the side. Takes [{ id, category, ratio }], where ratio is height over width. */
 export function autoBoard(all) {
-  const side = c => c === "bottoms" || c === "shoes" ? 1 : c === "extras" ? 2 : 0, wide = [3, 3, 1.5], tall = { bottoms: [5, .72], shoes: [2, .28], extras: [1, .24] };
+  const side = c => ["bottoms", "dresses", "shoes"].includes(c) ? 1 : c === "extras" ? 2 : 0, wide = [3, 3, 1.5], tall = { bottoms: [5, .72], dresses: [6, .76], shoes: [2, .28], extras: [1, .24] };
   const cols = [0, 1, 2].map(i => all.filter(p => side(p.category) === i)), used = wide.reduce((n, w, i) => n + (cols[i].length ? w : 0), 0), out = [];
   let left = 0;
   cols.forEach((col, i) => {
@@ -71,7 +71,7 @@ export const inside = (l, { pieces, looks }) => [...new Set([...l.pieces, ...l.l
 export function packing(l, data) {
   const all = inside(l, data).map(id => data.pieces.get(id)), size = p => LITERS[p.category], uses = id => l.looks.filter(x => data.looks.get(x)?.pieces.includes(id));
   const worn = ["layers", "bottoms", "shoes"].map(c => all.find(p => p.category === c)).filter(Boolean), liters = Math.round(all.filter(p => !worn.includes(p)).reduce((n, p) => n + size(p), 0));
-  const ideas = all.filter(p => ["layers", "bottoms", "shoes"].includes(p.category) && !l.pieces.includes(p.id) && uses(p.id).length === 1).map(p => {
+  const ideas = all.filter(p => ["layers", "dresses", "bottoms", "shoes"].includes(p.category) && !l.pieces.includes(p.id) && uses(p.id).length === 1).map(p => {
     const look = data.looks.get(uses(p.id)[0]), instead = all.filter(q => q !== p && q.category === p.category && !look.pieces.includes(q.id)).sort((a, b) => uses(b.id).length - uses(a.id).length)[0];
     return instead && { piece: p.id, look: look.id, instead: instead.id, saves: size(p) };
   }).filter(Boolean).sort((a, b) => b.saves - a.saves || uses(b.instead).length - uses(a.instead).length);

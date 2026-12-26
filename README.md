@@ -4,7 +4,7 @@
 
 Look better in clothes you already own. HiiiFASHION helps you see complete outfits, improve them and keep the ones that work. It makes mornings quicker, too. Free and open source, made in Oakland.
 
-- Swipe through your looks full screen. Swipe down on a photo to see its pieces laid out, or open a look to swap any of them.
+- Swipe through your looks full screen, or tap the number to go straight to one. Swipe down on a photo to see its pieces laid out, or open a look to swap any of them.
 - Add clothes from photos. Backgrounds come off on your phone, for free.
 - Mark a piece as in the wash and looks that need it step aside.
 - Arrange a look's pieces as a collage. Move, resize, turn and layer them, and add a photo of you.

@@ -1,11 +1,11 @@
 import Foundation
 
 enum Category: String, Codable, CaseIterable, Identifiable {
-    case tops, layers, bottoms, shoes, extras
+    case tops, dresses, layers, bottoms, shoes, extras
     var id: Self { self }
     var title: String { rawValue.capitalized }
     /// Head-to-toe order for looks built from pieces.
-    var wearOrder: Int { [.extras: 0, .layers: 1, .tops: 2, .bottoms: 3, .shoes: 4][self]! }
+    var wearOrder: Int { [.extras: 0, .layers: 1, .tops: 2, .dresses: 3, .bottoms: 4, .shoes: 5][self]! }
 }
 
 enum Weather: String, Codable, CaseIterable, Identifiable {

@@ -23,10 +23,10 @@ function reorder() {
 }
 const filterName = () => [filter.favorites ? "Favorites" : "All looks", WEATHER[filter.weather], OCCASIONS[filter.occasion]].filter(Boolean).join(", ");
 
-/** The pieces laid flat: tops beside bottoms and shoes, with the small things down the side. */
+/** The pieces laid flat: tops beside bottoms, dresses and shoes, with the small things down the side. */
 function board(l) {
   if (l.board) return `<div class="board free"><div class="collage" data-board="${l.id}"></div></div>`;
-  const kind = id => { const c = pieces.get(id)?.category; return c === "extras" ? "small" : c === "bottoms" || c === "shoes" ? "under" : "over"; };
+  const kind = id => { const c = pieces.get(id)?.category; return c === "extras" ? "small" : ["bottoms", "dresses", "shoes"].includes(c) ? "under" : "over"; };
   const cols = ["over", "under", "small"].map(k => [k, onNow(l).filter(id => kind(id) === k)]).filter(c => c[1].length);
   return `<div class="board">${cols.map(([k, ids]) => `<div class="${k}">${ids.map(id => `<div class="${esc(pieces.get(id)?.category || "")}">${pic(pieces.get(id))}</div>`).join("")}</div>`).join("")}</div>`;
 }
@@ -59,17 +59,17 @@ const mark = s => s.closest(".slide").classList.toggle("listed", atList(s)), lis
 
 function drawToday() {
   if (!looks.size) return drawStart();
-  view.innerHTML = `<img class="logo" src="logo.svg" alt="HiiiFASHION"><button class="filter" data-do="filter">${esc(filterName())}</button>
+  view.innerHTML = `<img class="logo" src="logo.svg" alt="HiiiFASHION"><button class="jump" id="jump" data-do="jump"></button><button class="filter" data-do="filter">${esc(filterName())}</button>
   <div id="deck" tabindex="0" aria-label="Looks. Swipe sideways for more, or down for the pieces.">${order.filter(id => looks.has(id)).map(id => `<section class="slide" id="look-${id}">${page(looks.get(id))}</section>`).join("")}
   <section class="slide end"><h2>${order.length ? "That's every look that fits." : "No looks fit right now."}</h2>${waiting && !showWaiting ? `<p>${waiting} more ${waiting === 1 ? "needs a piece that isn't" : "need pieces that aren't"} available.</p><button class="btn wash" data-do="waiting">Show ${waiting === 1 ? "it" : "them"}</button>` : ""}${filter.favorites || filter.weather || filter.occasion ? '<button class="btn" data-do="clear">Show all looks</button>' : ""}${order.length > 1 ? '<button class="btn" data-do="first">Back to the first look</button>' : ""}</section></div>`;
   const d = $("#deck"); d.scrollLeft = here * d.clientWidth;
-  level(); watch(d);
+  level(); watch(d); place();
   const on = (type, f) => d.addEventListener(type, f, { passive: true, capture: true }), lift = () => { touching = false; settle(); };
   touching = false;
   on("scroll", e => {
     const s = e.target;
     if (s !== d) { if (s.clientHeight && s.dataset.look) { const id = s.dataset.look, i = Math.min(lastOf(s), Math.round(s.scrollTop / s.clientHeight)); depth.set(id, i); extra.set(id, Math.max(0, s.scrollTop - i * s.clientHeight)); mark(s); listing(); s.parentNode.querySelectorAll(".both button").forEach((b, k) => b.setAttribute("aria-pressed", !!k === i > 0)); } return settle(); }
-    if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); listing(); settle();
+    if (d.clientWidth) here = Math.round(d.scrollLeft / d.clientWidth); place(); listing(); settle();
   });
   // Any clear swipe up or down finishes, however short. Pulling the first page down moves on too. The list scrolls freely, and pulling it down from its top goes back.
   let from = null;
@@ -83,6 +83,26 @@ function drawToday() {
   on("scrollend", lift);
   // Chrome sends touchcancel when a scroll starts, with the finger still down. It also has scrollend, which says when it's over.
   on("touchcancel", () => { if (!("onscrollend" in window)) lift(); });
+}
+/** Says which look this is. Tapping it shows them all. */
+function place() {
+  const b = $("#jump"), n = order.length, text = here < n ? `${here + 1} of ${n}` : count(n, "look"); if (!b) return;
+  b.hidden = n < 2; if (b.textContent !== text) { b.textContent = text; b.setAttribute("aria-label", `Look ${text}. See them all`); }
+}
+/** Every look in the current filter, to go straight to one or delete several. */
+function jumpSheet(chosen) {
+  const l = order.map(id => looks.get(id)).filter(Boolean), at = order[here];
+  sheet(`${head(chosen ? "Delete looks" : count(l.length, "look"), chosen ? "Tap the ones you're done with." : `${filterName()}. Tap one to go to it.`)}<input class="search" id="j-q" type="search" placeholder="Search looks" aria-label="Search looks">
+  <div class="grid jumps ${chosen ? "toss" : ""}" id="j-grid"></div>${chosen ? '<button class="btn go stick" id="j-go"></button>' : styling ? "" : '<button class="btn stick" id="j-many">Delete some</button>'}`);
+  const label = () => { const b = $("#j-go"); if (b) { b.disabled = !chosen.size; b.textContent = chosen.size ? `Delete ${count(chosen.size, "look")}` : "Delete looks"; } };
+  const show = () => { const q = $("#j-q").value.toLowerCase(); $("#j-grid").innerHTML = l.map((x, i) => [x, i + 1]).filter(([x]) => x.name.toLowerCase().includes(q)).map(([x, i]) => lookCard({ ...x, name: `${i}. ${x.name}` }, `${chosen ? "cull" : "look"}="${x.id}"`, chosen ? chosen.has(x.id) : x.id === at)).join("") || "<p>No look has that name.</p>"; };
+  $("#j-q").oninput = show; show(); label();
+  if (!chosen) { $("#j-grid [aria-pressed=true]")?.scrollIntoView({ block: "center" }); if (!styling) $("#j-many").onclick = () => jumpSheet(new Set()); return; }
+  taps.cull = (id, b) => { chosen.has(id) ? chosen.delete(id) : chosen.add(id); b.setAttribute("aria-pressed", chosen.has(id)); label(); };
+  $("#j-go").onclick = async () => {
+    const out = [...chosen].map(id => looks.get(id)).filter(Boolean); if (!await put({ remove: out.map(x => ["looks", x.id]) })) return;
+    shut(); nav.refresh(); toast(`${count(out.length, "look")} deleted.`, "Undo", async () => { if (await put({ looks: out })) nav.refresh(); });
+  };
 }
 // A swipe always ends on a whole look, even when a tap or a redraw interrupts the browser's own snapping.
 let touching = false, settling = 0, stale = false;
@@ -152,8 +172,9 @@ const menu = {
     sheet(`${head("Wear history", `${l.name}. ${all.length ? `Worn ${all.length === 1 ? "once" : count(all.length, "time")}.` : "Not worn yet."}`)}${all.map(w => `<div class="row"><span><strong>${esc(nice(w.date))}</strong>${w.note ? `<br>${esc(w.note)}` : ""}</span><span>${{ again: "Wear again", change: "Change something" }[w.verdict] || ""}</span></div>`).join("")}<button class="btn go" data-wear="${id}">Wear this today</button><button class="btn" data-menu="${id}">Back</button>`);
   },
   double: async id => { const l = looks.get(id), next = { ...l, id: newID(), name: (l.name + " copy").slice(0, 80), lovedBy: [], added: Date.now() }; if (await put({ looks: [next] })) { shut(); nav.go("today", next.id); toast("Copied. This is the new one."); } },
-  droplook: id => removeWithUndo("looks", looks.get(id), "Look deleted.", () => { shut(); nav.refresh(); }),
+  droplook: id => dropLook(looks.get(id)),
 };
+const dropLook = l => removeWithUndo("looks", l, "Look deleted.", () => { shut(); looks.has(l.id) && nav.tab === "today" ? nav.go("today", l.id) : nav.refresh(); });
 function swapSheet(lookID, original) {
   const l = looks.get(lookID), mine = day.swaps[lookID] || {}, id = mine[original] || original, p = pieces.get(id), alts = alternatives(data, l, original, mine);
   sheet(`${head(p?.name || "Missing piece", available(p) ? "Tap a piece to wear it instead." : "Not available. Pick another.", p || {})}
@@ -188,7 +209,7 @@ function lookSheet(l, isNew) {
   };
   if (isNew) return;
   $("#f-pieces").onclick = () => { picking = new Set(l.pieces); picking.look = l.id; shelf = "all"; shut(); nav.go("closet"); };
-  $("#f-delete").onclick = () => removeWithUndo("looks", l, "Look deleted.", () => { shut(); nav.refresh(); });
+  $("#f-delete").onclick = () => dropLook(l);
 }
 const newLook = (name, ids, from = {}) => ({ id: newID(), name, photos: [], pieces: ids, weather: from.weather || "mild", occasion: from.occasion || "casual", favorite: true, lovedBy: [], added: Date.now() });
 
@@ -205,7 +226,7 @@ function drawGrid() {
 const pickLabel = () => { $("#savepick").textContent = picking.out ? `Get rid of ${picking.size || "pieces"}` : `Save look (${picking.size})`; };
 function drawCloset() {
   view.innerHTML = `<div class="page"><input class="search" id="q" type="search" placeholder="Search closet" aria-label="Search closet" value="${esc(search)}">
-  <div class="chips">${Object.entries({ all: "All", ...WARDROBE }).map(([k, v]) => `<button class="chip" data-shelf="${k}" aria-pressed="${k === shelf}">${v}</button>`).join("")}</div>
+  <div class="chips">${Object.entries({ all: "All", ...WARDROBE }).filter(([k]) => k !== "dresses" || k === shelf || [...pieces.values()].some(p => p.category === k)).map(([k, v]) => `<button class="chip" data-shelf="${k}" aria-pressed="${k === shelf}">${v}</button>`).join("")}</div>
   <div class="bar">${picking ? '<button class="btn go" id="savepick" data-do="savepick"></button><button class="btn" data-do="stop">Cancel</button>' : '<button class="btn go" data-do="add">Add pieces</button><button class="btn dark" data-do="make">Make a look</button>' + (styling ? "" : '<button class="btn" data-do="clearout">Clear out</button>')}<button class="btn wash" id="clean" data-do="clean" hidden></button></div>
   <p id="count" class="hint" role="status"></p><div class="grid" id="grid"></div></div>`;
   $("#q").oninput = e => { search = e.target.value; drawGrid(); };
@@ -272,8 +293,12 @@ function draw() {
 }
 /** Opens a tab. Looks reorder only here, so pages never move under your thumb. */
 nav.go = (name, look) => {
-  const stay = look || order[here]; nav.tab = name;
-  if (name === "today") { reorder(); if (look && !order.includes(look) && looks.has(look)) order = [look, ...order]; here = Math.max(0, order.indexOf(stay)); }
+  const was = order, stay = look || was[here]; nav.tab = name;
+  if (name === "today") { reorder(); if (look && !order.includes(look) && looks.has(look)) order = [look, ...order]; 
+    // When the look on screen is gone, the next one takes its place, or the one before it at the end.
+    const near = [stay, ...was.slice(here + 1), ...was.slice(0, here).reverse()].find(id => order.includes(id));
+    here = !stay && was.length ? order.length : Math.max(0, order.indexOf(near));
+  }
   draw();
 };
 /** Redraws after a change made elsewhere, such as by the chat or a sync. */
@@ -285,7 +310,7 @@ nav.refresh = () => {
 const setFilter = f => { filter = f; remember("hf-filter", f); };
 
 Object.assign(actions, {
-  shut, add: addSheet, settings: settingsSheet, filter: filterSheet, make: () => { picking = new Set(); shelf = "all"; nav.go("closet"); }, stop: () => { picking = null; draw(); },
+  shut, add: addSheet, settings: settingsSheet, filter: filterSheet, jump: () => jumpSheet(), make: () => { picking = new Set(); shelf = "all"; nav.go("closet"); }, stop: () => { picking = null; draw(); },
   waiting: () => { showWaiting = true; here = 0; reorder(); draw(); }, clear: () => { setFilter({ favorites: false, weather: "", occasion: "" }); here = 0; reorder(); draw(); },
   first: () => $("#deck").scrollTo({ left: 0, behavior: calm() }),
   clean: async () => { if (await put({ pieces: [...pieces.values()].filter(p => p.inWash).map(p => ({ ...p, inWash: false })) })) drawGrid(); },

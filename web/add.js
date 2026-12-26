@@ -11,7 +11,7 @@ export function addSheet() {
   sheet(`${head("Add pieces", "One piece per photo works best.")}
   <div class="bar"><label class="btn go pick">Choose photos<input type="file" id="a-files" accept="image/*" multiple></label><label class="btn pick">Camera<input type="file" id="a-camera" accept="image/*" capture="environment"></label>${navigator.clipboard?.read ? '<button class="btn" data-do="paste">Paste</button>' : ""}${signedIn() ? '<button class="btn" data-do="fromlink">From a link</button>' : ""}</div><div id="a-link" hidden><label>Address of the item<input id="a-url" type="url" inputmode="url" autocapitalize="off" placeholder="https://"></label><button class="btn dark" id="a-find">Get it</button></div>
   <div id="a-rows"></div><p id="a-msg" role="status"></p><button class="btn dark" id="a-name" hidden>Name them with AI</button><button class="btn go stick" id="a-save" hidden></button>
-  <p class="hint">Tip for iPhone: in Photos, hold your finger on the piece, tap Copy, then Paste here.</p>`);
+  <p class="hint">Blouses go in Tops, skirts in Bottoms, and jumpsuits in Dresses.</p><p class="hint">Tip for iPhone: in Photos, hold your finger on the piece, tap Copy, then Paste here.</p>`);
   for (const id of ["#a-files", "#a-camera"]) $(id).onchange = e => { const files = [...e.target.files]; e.target.value = ""; take(files); };
   $("#a-save").onclick = add; $("#a-name").onclick = nameAll;
 }
@@ -76,7 +76,7 @@ async function nameAll() {
 }
 async function add() {
   read(); const good = rows.filter(r => r.state === "ready"), now = Date.now(); $("#a-save").disabled = true;
-  const made = good.map((r, i) => ({ id: r.id, name: r.name || `New ${CATEGORIES[r.category].toLowerCase().replace(/s$/, "")}`, category: r.category, color: r.color, brand: r.brand, price: r.price, link: r.link, wanted: r.wanted, photo: r.whole ? "p-" + r.id : "", added: now - i }));
+  const made = good.map((r, i) => ({ id: r.id, name: r.name || `New ${CATEGORIES[r.category].toLowerCase().replace(/(?<=ss)es$|s$/, "")}`, category: r.category, color: r.color, brand: r.brand, price: r.price, link: r.link, wanted: r.wanted, photo: r.whole ? "p-" + r.id : "", added: now - i }));
   if (!await put({ photos: good.filter(r => r.whole).map(r => ["p-" + r.id, r.cut && !r.plain ? r.cut : r.whole]), pieces: made })) { $("#a-save").disabled = false; return; }
   rows.forEach(r => { URL.revokeObjectURL(r.url); URL.revokeObjectURL(r.cutURL); }); rows = [];
   navigator.storage?.persist?.(); shut(); nav.go(styling ? "drafts" : "closet"); toast(`Added ${count(made.length, "piece")}.`, "Add more", addSheet);
